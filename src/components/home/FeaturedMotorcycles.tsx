@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { ArrowLeft, ArrowRight, Check, Clock, User } from 'lucide-react';
 import { ButtonLink, Reveal, SectionHeading, SmartImage } from '@/components/ui';
 import { motorcycleTiers } from '@/data/services';

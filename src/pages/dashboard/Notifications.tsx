@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { AnimatePresence, motion } from 'framer-motion';
 import { BellOff, BellRing, CheckCheck, ChevronRight, Mail, MessageCircle, MonitorSmartphone, Smartphone, Sparkles, Trash2, Zap, MessageSquareText, type LucideIcon } from 'lucide-react';
 import { Badge, Button, EmptyState, Tabs, Toggle } from '@/components/ui';

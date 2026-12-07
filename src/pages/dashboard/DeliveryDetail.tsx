@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from '@/lib/router-compat';
 import {
   ArrowUpRight, Camera, CircleCheck, CircleX, CreditCard, Eye, EyeOff, Info, KeyRound, Lock, Megaphone, Package, PackageSearch, PenLine, Phone, Printer, Radar,
   Repeat, ShieldCheck, ShoppingBasket, Timer, UserRound,

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from '@/lib/router-compat';
 import { ArrowDownUp, ChevronRight, KeyRound, Plus, Repeat, RotateCcw, Search, ShoppingBasket } from 'lucide-react';
 import { Button, ButtonLink, EmptyState, Icon, Input, Select, StatusBadge, Tabs } from '@/components/ui';
 import { DashPageHeader } from '@/components/dashboard/DashPageHeader';

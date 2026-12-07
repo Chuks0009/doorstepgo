@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { motion, type HTMLMotionProps } from 'framer-motion';
 import { Check, Circle, ChevronRight, FlaskConical, Home, ImageOff, Star } from 'lucide-react';
 import { iconRegistry } from './iconRegistry';

@@ -1,5 +1,6 @@
+import { useAuth } from '@/context/AuthContext';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '@/lib/router-compat';
 import { motion } from 'framer-motion';
 import {
   ArrowRight, ArrowUpDown, BadgeCheck, Bike, Bus, CalendarDays, CarTaxiFront, Check, ClipboardCheck, Clock, CloudSun, Moon, Plus, Repeat,
@@ -196,6 +197,7 @@ export default function RideBookingPage() {
   usePageMeta('Book a ride', 'Book a motorcycle, tricycle (keke) or shuttle ride with a live itemised fare estimate, multiple stops, return trips and recurring schedules.');
   const [params] = useSearchParams();
   const navigate = useNavigate();
+  const { user: authUser } = useAuth();
   const toast = useToast();
   const init = useMemo(() => buildInitial(params), []); // eslint-disable-line react-hooks/exhaustive-deps
   const { values: v, errors, set, patch, field, check, setErrors } = useForm<RideValues>(init.values, schema);
@@ -292,6 +294,11 @@ export default function RideBookingPage() {
       }
     }
     if (!fare || !tier) return;
+    if (!authUser) {
+      toast({ title: 'Sign in to finish booking', body: 'Your details are saved — sign in or create an account to confirm.' });
+      navigate(`/login?next=${encodeURIComponent('/booking')}`);
+      return;
+    }
     setBusy(true);
     try {
       const booking = await bookingService.create({

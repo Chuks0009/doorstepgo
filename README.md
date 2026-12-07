@@ -1,53 +1,26 @@
-# DoorstepGo
+# Door step go
 
-**Moving People. Connecting Places. Delivering Possibilities.**
+Door step go is a student-focused website for booking tricycles and motorcycles, including doorstep deliveries.
 
-DoorstepGo is a mobility and logistics booking platform for **Awka, Anambra State**, starting with **Ifite-Awka** and students of **Nnamdi Azikiwe University (UNIZIK)**. Customers book motorcycles, tricycles (keke) and shuttles, schedule deliveries and send riders on market pickups, all from their doorstep.
+Students can use the website to book rides and arrange deliveries by tricycle or motorcycle. It is built with TanStack Start and TypeScript.
 
-> **Status: frontend demo.** Bookings, payments, tracking and notifications are simulated in the browser using local storage. No real money is charged and no driver is dispatched.
+This project was built with [Lovable](https://lovable.dev).
 
-## Features
+## Build with Lovable
 
-- **Public site:** homepage with a 3D hero and quick-booking widget, service pages (motorcycle, tricycle, shuttle, delivery), customers, merchants, about, contact and FAQ
-- **Booking:** step-by-step ride and delivery forms with live fare estimates, market-pickup mode, multiple stops and drop-offs, and recurring trips
-- **Checkout:** simulated payment, promo codes (try `UNIZIK10`), payment confirmation and a printable receipt
-- **Request a Quote** for groups, events and business transport
-- **Tracking:** live booking and delivery timelines on a route map, with proof of delivery
-- **Customer dashboard:** bookings, deliveries, payments, notifications, saved places, rewards, support and profile
-- **Admin console:** operations charts, bookings kanban, table and calendar, dispatch map, quotes inbox with invoice preview, merchants, fleet and support inbox
+Continue developing this project in the [Lovable editor](https://lovable.dev/projects/4674026c-e0bd-5a28-8c9a-cfb2177eec84).
 
-## Getting started
+- **Ship faster**: describe what you want to build and Lovable handles the code.
+- **Stay in sync**: every change made in Lovable is committed straight to this repository.
+- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
 
-Requires **Node.js 20+**.
+## Development
 
-```bash
-npm install
-npm run dev      # http://localhost:5173
-npm run build    # type-check + production build into dist/
-npm run preview  # serve the production build
+Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+
+```sh
+git clone <this-repository-url>
+cd <repository-name>
+npm i
+npm run dev
 ```
-
-**Demo accounts** (on `/login`):
-- Customer: `ada.demo@example.com` / `demo1234`, or click **Use demo account**
-- Admin: click **Admin demo →**
-
-## Configuration
-
-All business details live in `src/config/`, so you never need to edit components:
-
-| File | What to change |
-|---|---|
-| `site.ts` | Company name, logos, colours, email, phone, **WhatsApp number**, address, hours, social links |
-| `locations.ts` | Awka areas, junctions and streets; cities shown as "coming soon" |
-| `pricing.ts` | Fares, surcharges, delivery fees, promo codes, payment methods, loyalty |
-| `navigation.ts` | Header menus and footer links |
-
-See [`ARCHITECTURE.md`](ARCHITECTURE.md) for the folder map, design system and component guide.
-
-## Tech stack
-
-React 19 · TypeScript · Vite 6 · Tailwind CSS v4 · React Router 7 · Framer Motion · lucide-react
-
-## Deployment
-
-Static site and SPA. Build with `npm run build` and deploy `dist/` to Netlify or Vercel. `public/_redirects` handles client-side routes on Netlify.

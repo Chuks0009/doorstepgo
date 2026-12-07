@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Bike, Building2, CarTaxiFront, CircleCheck, Mail, Phone, Send, Store, Truck, User } from 'lucide-react';
 import { Button, ButtonLink, ChoiceCard, DemoNotice, Input, Select, Textarea } from '@/components/ui';

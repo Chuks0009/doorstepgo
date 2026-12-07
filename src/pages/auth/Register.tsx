@@ -1,8 +1,10 @@
 import { useMemo, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from '@/lib/router-compat';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, AtSign, Check, CircleAlert, Gift, Phone, Sparkles, User } from 'lucide-react';
 import { AuthShell, OrDivider, PasswordField, safeNext } from '@/components/support/AuthShell';
+import { GoogleButton } from '@/components/support/GoogleButton';
+import { lovable } from '@/integrations/lovable';
 import { Button, Checkbox, Input } from '@/components/ui';
 import { authService } from '@/services/api';
 import { useToast } from '@/context/ToastContext';
@@ -47,8 +49,9 @@ export default function RegisterPage() {
   const next = safeNext(params.get('next'));
   const [initial] = useState(() => ({ name: '', email: '', phone: '', password: '', confirm: '', terms: false, referral: (params.get('ref') ?? '').toUpperCase() }));
   const f = useForm(initial, schema);
-  const [busy, setBusy] = useState<'form' | 'demo' | null>(null);
+  const [busy, setBusy] = useState<'form' | 'google' | null>(null);
   const [error, setError] = useState<string>();
+  const [checkEmail, setCheckEmail] = useState<string | null>(null);
   const s = useMemo(() => strength(f.values.password), [f.values.password]);
 
   const submit = async (e: FormEvent) => {
@@ -62,20 +65,40 @@ export default function RegisterPage() {
       setError(res.error);
       return;
     }
-    toast({
-      title: `Welcome to DoorstepGo, ${res.data.name.split(' ')[0]}!`,
-      body: `500 welcome points added${f.values.referral.trim() ? ` · referral ${f.values.referral.trim().toUpperCase()} noted (demo)` : ''}.`,
-    });
+    if (res.data.needsConfirmation) {
+      setCheckEmail(f.values.email.trim());
+      return;
+    }
+    toast({ title: `Welcome to DoorstepGo, ${f.values.name.trim().split(' ')[0]}!`, body: '500 welcome points added.' });
     navigate(next, { replace: true });
   };
 
-  const demo = async () => {
-    setBusy('demo');
-    const u = await authService.loginDemo('customer');
+  const google = async () => {
+    setError(undefined);
+    setBusy('google');
+    const result = await lovable.auth.signInWithOAuth('google', { redirect_uri: window.location.origin });
+    if (result.error) {
+      setBusy(null);
+      setError('Google sign-up did not complete. Please try again.');
+      return;
+    }
+    if (result.redirected) return;
     setBusy(null);
-    toast({ title: `Signed in as ${u.name}`, body: 'Exploring with the demo customer account.' });
     navigate(next, { replace: true });
   };
+
+  if (checkEmail) {
+    return (
+      <AuthShell switchPrompt="Already confirmed?" switchTo="/login" switchLabel="Sign in">
+        <div role="status">
+          <span className="eyebrow"><Sparkles className="size-3.5" aria-hidden /> Almost there</span>
+          <h1 className="mt-4 text-3xl font-extrabold text-ink-900 sm:text-4xl">Check your email</h1>
+          <p className="mt-3 text-text-2">We sent a confirmation link to <span className="font-semibold text-ink-900">{checkEmail}</span>. Click it to activate your account, then sign in.</p>
+          <Button className="mt-8" variant="ink" onClick={() => navigate('/login')}>Go to sign in</Button>
+        </div>
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell switchPrompt="Already have an account?" switchTo={`/login${params.get('next') ? `?next=${encodeURIComponent(next)}` : ''}`} switchLabel="Sign in">
@@ -155,7 +178,7 @@ export default function RegisterPage() {
         </form>
 
         <div className="my-7"><OrDivider /></div>
-        <Button block variant="outline" size="lg" loading={busy === 'demo'} onClick={demo} iconLeft={<Sparkles className="size-4 text-go-500" />}>Explore with the demo account</Button>
+        <GoogleButton label="Sign up with Google" loading={busy === 'google'} onClick={google} />
 
         <p className="mt-6 text-center text-sm text-text-2 lg:hidden">
           Already have an account? <Link to="/login" className="font-semibold text-brand-700 hover:underline">Sign in</Link>

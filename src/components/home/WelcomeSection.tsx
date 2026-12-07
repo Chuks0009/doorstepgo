@@ -1,5 +1,5 @@
 import { ArrowUpRight, Building2, Navigation, Package } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { motion } from 'framer-motion';
 import { Reveal, SmartImage } from '@/components/ui';
 import { images, img } from '@/data/images';

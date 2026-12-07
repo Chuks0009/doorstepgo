@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate } from '@/lib/router-compat';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, ArrowUpDown, Bike, Bus, CalendarDays, CarTaxiFront, Clock, Gauge, Info, MapPin, Navigation, Package, Route, Users } from 'lucide-react';
 import { Button, Input, Segmented, Select, Stepper, type Option } from '@/components/ui';

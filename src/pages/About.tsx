@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight, ArrowUpRight, Bike, Briefcase, CarTaxiFront, Check, Clock, Compass, Eye, Globe, Handshake, Headset, MapPin, Quote, Receipt, Rocket,

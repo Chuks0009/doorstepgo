@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from '@/lib/router-compat';
 import { BellRing, Check, Globe, Heart, KeyRound, LogOut, Mail, Phone, Save, ShieldCheck, Trash2, TriangleAlert, UserRound } from 'lucide-react';
 import { Avatar, Badge, Button, Checkbox, Input, Modal, Select, Toggle } from '@/components/ui';
 import { DashPageHeader } from '@/components/dashboard/DashPageHeader';

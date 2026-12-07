@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Link, NavLink as RouterNavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink as RouterNavLink, useLocation, useNavigate } from '@/lib/router-compat';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, ArrowUpRight, Bell, ChevronDown, Clock, LayoutDashboard, LogOut, MapPin, Menu, Phone, Search, User as UserIcon } from 'lucide-react';
 import { Avatar, Button, ButtonLink, Drawer, Icon, Logo, SmartImage } from '@/components/ui';

@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { ArrowUpRight, Clock } from 'lucide-react';
 import { ButtonLink, Icon, Reveal, SectionHeading, SmartImage, TiltCard } from '@/components/ui';
 import { serviceOverview } from '@/data/services';

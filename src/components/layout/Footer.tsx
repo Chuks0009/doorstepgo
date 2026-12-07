@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { ArrowUp, ArrowUpRight, Clock, Mail, MapPin, Phone } from 'lucide-react';
 import { Logo, socialGlyphs } from '@/components/ui';
 import { NewsletterForm } from '@/components/shared/NewsletterForm';

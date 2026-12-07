@@ -1,15 +1,16 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from '@/lib/router-compat';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, AtSign, CircleAlert, KeyRound, LayoutDashboard, LogOut, MailCheck, ShieldCheck, Sparkles } from 'lucide-react';
+import { ArrowRight, AtSign, CircleAlert, KeyRound, LayoutDashboard, LogOut, MailCheck, Sparkles } from 'lucide-react';
+import { GoogleButton } from '@/components/support/GoogleButton';
 import { AuthShell, OrDivider, PasswordField, rememberedEmail, safeNext, setRememberedEmail } from '@/components/support/AuthShell';
-import { Avatar, Button, Checkbox, DemoNotice, Input, Modal } from '@/components/ui';
+import { Avatar, Button, Checkbox, Input, Modal } from '@/components/ui';
 import { authService } from '@/services/api';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { useForm, usePageMeta } from '@/hooks';
 import { email, required } from '@/utils/validation';
-import { demoUser } from '@/data/seed';
+import { lovable } from '@/integrations/lovable';
 
 const schema = {
   email: [required('Enter your email address'), email()],
@@ -26,7 +27,7 @@ export default function LoginPage() {
   const [initial] = useState(() => ({ email: rememberedEmail(), password: '' }));
   const f = useForm(initial, schema);
   const [remember, setRemember] = useState(() => !!initial.email);
-  const [busy, setBusy] = useState<'form' | 'demo' | 'admin' | null>(null);
+  const [busy, setBusy] = useState<'form' | 'google' | null>(null);
   const [error, setError] = useState<string>();
   const [forgotOpen, setForgotOpen] = useState(false);
 
@@ -42,17 +43,22 @@ export default function LoginPage() {
       return;
     }
     setRememberedEmail(remember ? f.values.email.trim() : null);
-    toast({ title: `Welcome back, ${res.data.name.split(' ')[0]}!`, body: 'You are signed in (demo session).' });
-    navigate(next, { replace: true });
+    toast({ title: `Welcome back, ${res.data.name.split(' ')[0]}!`, body: 'You are signed in.' });
+    navigate(res.data.role === 'admin' && next === '/dashboard' ? '/admin' : next, { replace: true });
   };
 
-  const demo = async (role: 'customer' | 'admin') => {
+  const google = async () => {
     setError(undefined);
-    setBusy(role === 'admin' ? 'admin' : 'demo');
-    const u = await authService.loginDemo(role);
+    setBusy('google');
+    const result = await lovable.auth.signInWithOAuth('google', { redirect_uri: window.location.origin });
+    if (result.error) {
+      setBusy(null);
+      setError('Google sign-in did not complete. Please try again.');
+      return;
+    }
+    if (result.redirected) return;
     setBusy(null);
-    toast({ title: role === 'admin' ? 'Admin demo unlocked' : `Signed in as ${u.name}`, body: role === 'admin' ? 'You are viewing the operations console with demo data.' : 'Exploring with the demo customer account.' });
-    navigate(role === 'admin' ? '/admin' : next, { replace: true });
+    navigate(next, { replace: true });
   };
 
   return (
@@ -74,10 +80,7 @@ export default function LoginPage() {
           </div>
         )}
 
-        <Button block size="lg" variant="ink" className="mt-8" loading={busy === 'demo'} onClick={() => demo('customer')} iconLeft={<Sparkles className="size-4 text-go-400" />}>
-          Use demo account
-        </Button>
-        <p className="mt-2 text-center text-xs text-muted">Instantly explore as {demoUser.name} — no sign-up needed.</p>
+        <GoogleButton className="mt-8" loading={busy === 'google'} onClick={google} />
 
         <div className="my-7"><OrDivider label="or sign in with email" /></div>
 
@@ -107,12 +110,6 @@ export default function LoginPage() {
           New here? <Link to="/register" className="font-semibold text-brand-700 hover:underline">Create an account</Link>
         </p>
 
-        <div className="mt-8 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-dashed border-line-strong px-4 py-3">
-          <p className="flex items-center gap-2 text-xs text-text-2"><ShieldCheck className="size-4 text-brand-600" aria-hidden /> Exploring operations?</p>
-          <button type="button" onClick={() => demo('admin')} disabled={!!busy} className="text-xs font-semibold text-ink-900 underline-offset-4 hover:underline disabled:opacity-50">
-            {busy === 'admin' ? 'Opening…' : 'Admin demo →'}
-          </button>
-        </div>
       </motion.div>
 
       <ForgotPassword open={forgotOpen} onClose={() => setForgotOpen(false)} initialEmail={f.values.email} />
@@ -144,8 +141,9 @@ function ForgotPassword({ open, onClose, initialEmail }: { open: boolean; onClos
     if (msg) return setErr(msg);
     setErr(undefined);
     setBusy(true);
-    await new Promise((r) => setTimeout(r, 700));
+    const fail = await authService.resetPassword(value);
     setBusy(false);
+    if (fail) return setErr(fail);
     setSent(true);
   };
 
@@ -154,10 +152,7 @@ function ForgotPassword({ open, onClose, initialEmail }: { open: boolean; onClos
       {sent ? (
         <div className="text-center" role="status">
           <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-ok-bg text-ok"><MailCheck className="size-7" aria-hidden /></span>
-          <p className="mt-4 text-text-2">If an account exists for <span className="font-semibold text-ink-900">{value}</span>, a reset link would be on its way.</p>
-          <DemoNotice compact className="mt-5 text-left">
-            Demo: no email is sent. Sign in with <strong>{demoUser.email}</strong> / <strong>demo1234</strong>, or use the demo account button.
-          </DemoNotice>
+          <p className="mt-4 text-text-2">If an account exists for <span className="font-semibold text-ink-900">{value}</span>, a reset link is on its way.</p>
           <Button block className="mt-5" variant="ink" onClick={close}>Back to sign in</Button>
         </div>
       ) : (

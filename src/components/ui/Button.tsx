@@ -1,5 +1,5 @@
 import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react';
-import { Link, type LinkProps } from 'react-router-dom';
+import { Link, type LinkProps } from '@/lib/router-compat';
 import { LoaderCircle } from 'lucide-react';
 import { cn } from '@/utils';
 

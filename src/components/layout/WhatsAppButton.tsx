@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { WhatsappGlyph } from '@/components/ui';
 import { site, whatsappLink } from '@/config/site';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from '@/lib/router-compat';
 
 /** Floating WhatsApp support — number & message come from src/config/site.ts */
 export function WhatsAppButton() {

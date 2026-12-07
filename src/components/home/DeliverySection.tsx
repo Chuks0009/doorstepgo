@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { ArrowRight, ArrowUpRight, CircleCheck, KeyRound, Search, ShoppingBasket, Store } from 'lucide-react';
 import { ButtonLink, Icon, Reveal, SectionHeading, SmartImage, TiltCard } from '@/components/ui';
 import { deliveryCategories, findDeliveryCategory } from '@/data/services';

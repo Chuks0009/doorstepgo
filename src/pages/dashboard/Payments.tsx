@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { Banknote, CircleDollarSign, CreditCard, Download, Landmark, Lock, Plus, Printer, Receipt, RotateCcw, Search, Smartphone, Undo2, Wallet, Hash, type LucideIcon } from 'lucide-react';
 import { Badge, Button, DemoNotice, EmptyState, Input, Modal, Segmented, Select, StatusBadge } from '@/components/ui';
 import { DashPageHeader } from '@/components/dashboard/DashPageHeader';

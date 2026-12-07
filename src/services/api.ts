@@ -11,6 +11,8 @@ import type {
   PaymentRecord, QuoteRequest, RideBooking, SavedAddress, ServiceResult, User,
 } from '@/types';
 import { KEYS, storage } from './storage';
+import { supabase } from '@/integrations/supabase/client';
+import { clearCurrentUser, getCurrentUser, loadCurrentUser, saveProfile } from './session';
 import { demoDrivers, demoUser, deliveryStages, deliveryTimeline, seedBookings, seedDeliveries, seedMerchants, seedNotifications, seedPayments, seedQuotes } from '@/data/seed';
 import { deliveryCode, makeReference, sleep, uid } from '@/utils';
 import { pricing } from '@/config/pricing';
@@ -234,64 +236,36 @@ export interface Session { userId: string; token: string; createdAt: string }
 
 export const authService = {
   current(): User | null {
-    ensureSeed();
-    const s = storage.get<Session | null>(KEYS.session, null);
-    if (!s) return null;
-    const u = storage.get<StoredUser[]>(KEYS.users, []).find((x) => x.id === s.userId);
-    if (!u) return null;
-    const { password: _pw, ...user } = u;
-    void _pw;
-    return user;
+    return getCurrentUser();
   },
   async login(email: string, password: string): Promise<ServiceResult<User>> {
-    await sleep(LATENCY + 200);
-    ensureSeed();
-    const u = storage.get<StoredUser[]>(KEYS.users, []).find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
-    if (!u || u.password !== password) return { ok: false, error: 'Email or password is incorrect. Try the demo account below.' };
-    storage.set<Session>(KEYS.session, { userId: u.id, token: `demo.${uid()}`, createdAt: now() });
-    return { ok: true, data: authService.current()! };
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) return { ok: false, error: /confirm/i.test(error.message) ? 'Please confirm your email first — check your inbox for the link.' : 'Email or password is incorrect.' };
+    const u = await loadCurrentUser();
+    if (!u) return { ok: false, error: 'We could not load your account. Please try again.' };
+    return { ok: true, data: u };
   },
-  async loginDemo(role: 'customer' | 'admin' = 'customer') {
-    ensureSeed();
-    if (role === 'admin') {
-      const users = storage.get<StoredUser[]>(KEYS.users, []);
-      if (!users.some((u) => u.id === 'u-admin')) {
-        storage.set(KEYS.users, [...users, { ...demoUser, id: 'u-admin', name: 'Ops Admin', email: 'admin.demo@example.com', role: 'admin' as const, password: 'admin1234' }]);
-      }
-      storage.set<Session>(KEYS.session, { userId: 'u-admin', token: `demo.${uid()}`, createdAt: now() });
-    } else {
-      storage.set<Session>(KEYS.session, { userId: demoUser.id, token: `demo.${uid()}`, createdAt: now() });
-    }
-    return authService.current()!;
+  /** Creates the account. Returns needsConfirmation when the user must click the email link first. */
+  async register(input: { name: string; email: string; phone: string; password: string }): Promise<ServiceResult<{ needsConfirmation: boolean; user: User | null }>> {
+    const { data, error } = await supabase.auth.signUp({
+      email: input.email.trim(),
+      password: input.password,
+      options: { emailRedirectTo: window.location.origin, data: { name: input.name, phone: input.phone } },
+    });
+    if (error) return { ok: false, error: /registered|exists/i.test(error.message) ? 'An account with this email already exists.' : error.message };
+    if (!data.session) return { ok: true, data: { needsConfirmation: true, user: null } };
+    return { ok: true, data: { needsConfirmation: false, user: await loadCurrentUser() } };
   },
-  async register(input: { name: string; email: string; phone: string; password: string }): Promise<ServiceResult<User>> {
-    await sleep(LATENCY + 300);
-    ensureSeed();
-    const users = storage.get<StoredUser[]>(KEYS.users, []);
-    if (users.some((u) => u.email.toLowerCase() === input.email.toLowerCase())) return { ok: false, error: 'An account with this email already exists.' };
-    const user: StoredUser = {
-      ...input,
-      id: uid(),
-      role: 'customer',
-      memberSince: now().slice(0, 10),
-      loyaltyPoints: 500,
-      referralCode: `${input.name.split(' ')[0].toUpperCase().slice(0, 4)}-GO-${Math.floor(Math.random() * 90 + 10)}`,
-      savedAddresses: [],
-      favouriteServices: [],
-      preferences: { sms: true, email: true, push: true, whatsapp: true, marketing: false },
-    };
-    storage.set(KEYS.users, [...users, user]);
-    storage.set<Session>(KEYS.session, { userId: user.id, token: `demo.${uid()}`, createdAt: now() });
-    void notify('system', `Welcome to DoorstepGo, ${input.name.split(' ')[0]}!`, 'You have 500 welcome loyalty points. Use WELCOME20 for 20% off your first booking.');
-    return { ok: true, data: authService.current()! };
+  async resetPassword(email: string) {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/reset-password` });
+    return error ? error.message : null;
   },
-  logout() {
-    storage.remove(KEYS.session);
+  async logout() {
+    await supabase.auth.signOut();
+    clearCurrentUser();
   },
   updateProfile(patch: Partial<User>) {
-    const s = storage.get<Session | null>(KEYS.session, null);
-    if (!s) return;
-    storage.update<StoredUser[]>(KEYS.users, [], (p) => p.map((u) => (u.id === s.userId ? { ...u, ...patch } : u)));
+    void saveProfile(patch);
   },
   saveAddress(addr: Omit<SavedAddress, 'id'> & { id?: string }) {
     const u = authService.current();
@@ -335,9 +309,10 @@ export const supportService = {
   },
   async subscribe(email: string) {
     await sleep(LATENCY);
-    const listNow = storage.get<string[]>(KEYS.newsletter, []);
-    if (listNow.includes(email.toLowerCase())) return { ok: false as const, error: 'You are already subscribed.' };
-    storage.set(KEYS.newsletter, [...listNow, email.toLowerCase()]);
+    const { supabase } = await import('@/integrations/supabase/client');
+    const { error } = await supabase.from('newsletter_subscribers').insert({ email: email.trim().toLowerCase() });
+    if (error?.code === '23505') return { ok: false as const, error: 'You are already subscribed.' };
+    if (error) return { ok: false as const, error: 'Could not subscribe right now. Please try again.' };
     return { ok: true as const };
   },
   async complaint(input: { reference: string; category: string; details: string }) {

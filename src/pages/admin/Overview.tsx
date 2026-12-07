@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { Activity, ArrowRight, Bike, CalendarCheck, CircleAlert, Download, MessageSquareQuote, Package, Star, TriangleAlert, Wallet } from 'lucide-react';
 import { ButtonLink, StatusBadge } from '@/components/ui';
 import { AdminHeader, ChipGroup, KpiTile, Legend, Panel, ToolBtn, tableCls } from '@/components/admin/kit';

@@ -1,5 +1,5 @@
 import { ArrowRight, Clock, Mail, Phone } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { ExternalButton, WhatsappGlyph } from '@/components/ui';
 import { site, whatsappLink } from '@/config/site';
 import { cn } from '@/utils';

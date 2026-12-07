@@ -1,4 +1,4 @@
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { ArrowRight, ArrowUpRight, Backpack, Bus, CalendarClock, GraduationCap, ShoppingBasket, Store, TicketPercent } from 'lucide-react';
 import { ButtonLink, Reveal, SectionHeading } from '@/components/ui';
 import { CopyButton } from '@/components/company/shared';

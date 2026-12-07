@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { motion } from 'framer-motion';
 import {
   ArrowRight, ArrowUpRight, Bike, Briefcase, CalendarClock, ChevronRight, Coins, FileText, Headset, House, MapPin, Package, Plus,

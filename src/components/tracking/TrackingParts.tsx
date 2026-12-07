@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent, type ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, Copy, IdCard, MessageCircle, Phone, Search, SearchX, Star } from 'lucide-react';
 import type { Driver, TimelineEvent } from '@/types';

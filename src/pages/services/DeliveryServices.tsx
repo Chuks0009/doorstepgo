@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight, ArrowUpRight, Ban, Calculator, Camera, CalendarClock, CircleAlert, ClipboardCheck, Clock, Flame, Gauge, HandCoins, KeyRound,

@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { ArrowRight, Clock, Headset, LifeBuoy, Mail, MessagesSquare, Phone, Send, Ticket } from 'lucide-react';
 import { AccordionItem, Button, ButtonLink, EmptyState, Input, Segmented, Select, StatusBadge, Textarea, WhatsappGlyph } from '@/components/ui';
 import { DashPageHeader } from '@/components/dashboard/DashPageHeader';

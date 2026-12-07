@@ -1,5 +1,5 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from '@/lib/router-compat';
 import { motion } from 'framer-motion';
 import { Bell, ExternalLink, LogOut, Menu, RotateCcw } from 'lucide-react';
 import { Avatar, Drawer, Icon, Logo } from '@/components/ui';
@@ -15,7 +15,7 @@ export interface ShellNavItem { to: string; label: string; icon: string; end?: b
 
 /** Shared sidebar application shell for the customer dashboard and admin console. */
 export function AppShell({ nav, title, roles, accent, footerSlot }: { nav: ShellNavItem[]; title: string; roles: Role[]; accent: 'go' | 'brand'; footerSlot?: ReactNode }) {
-  const { user, logout } = useAuth();
+  const { user, logout, ready } = useAuth();
   const { pathname } = useLocation();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
@@ -26,6 +26,7 @@ export function AppShell({ nav, title, roles, accent, footerSlot }: { nav: Shell
     window.scrollTo({ top: 0 });
   }, [pathname]);
 
+  if (!ready) return <div className="grid min-h-screen place-items-center text-sm text-muted" role="status">Loading your account…</div>;
   if (!user) return <Navigate to={`/login?next=${encodeURIComponent(pathname)}`} replace />;
   if (!roles.includes(user.role)) return <Navigate to={user.role === 'admin' ? '/admin' : '/dashboard'} replace />;
 

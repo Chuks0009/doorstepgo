@@ -30,9 +30,23 @@ function rawSet(key: string, value: string | null) {
 
 const cache = new Map<string, unknown>();
 
+/** Keys whose data lives in Lovable Cloud instead of localStorage (see cloudSync.ts). */
+const cloudKeys = new Set<string>();
+let writeHook: ((key: string, prev: unknown, next: unknown) => void) | null = null;
+export function registerCloudKeys(keys: string[], hook: (key: string, prev: unknown, next: unknown) => void) {
+  keys.forEach((k) => cloudKeys.add(k));
+  writeHook = hook;
+}
+/** Replace a Cloud-backed key's data without writing it back (used after loading). */
+export function hydrateKey<T>(key: string, value: T) {
+  cache.set(key, value);
+  emit(key);
+}
+
 export const storage = {
   get<T>(key: string, fallback: T): T {
     if (cache.has(key)) return cache.get(key) as T;
+    if (cloudKeys.has(key)) return fallback;
     const raw = rawGet(key);
     if (raw == null) return fallback;
     try {
@@ -44,6 +58,13 @@ export const storage = {
     }
   },
   set<T>(key: string, value: T) {
+    if (cloudKeys.has(key)) {
+      const prev = cache.get(key);
+      cache.set(key, value);
+      writeHook?.(key, prev, value);
+      emit(key);
+      return;
+    }
     cache.set(key, value);
     rawSet(key, JSON.stringify(value));
     emit(key);
@@ -60,6 +81,7 @@ export const storage = {
   },
   /** Seed a key once (first visit) — never overwrites existing data. */
   seed<T>(key: string, value: T) {
+    if (cloudKeys.has(key)) return;
     if (rawGet(key) == null && !cache.has(key)) storage.set(key, value);
   },
   subscribe(key: string, fn: Listener) {

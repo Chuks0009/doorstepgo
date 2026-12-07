@@ -1,28 +1,38 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import type { User } from '@/types';
 import { authService } from '@/services/api';
-import { KEYS, storage } from '@/services/storage';
+import { clearCurrentUser, getCurrentUser, isSessionReady, loadCurrentUser, subscribeSession } from '@/services/session';
+import { supabase } from '@/integrations/supabase/client';
 
 interface AuthCtx {
   user: User | null;
   isAuthed: boolean;
+  /** False until the saved sign-in has been checked with Lovable Cloud. */
+  ready: boolean;
   logout: () => void;
 }
 
-const Ctx = createContext<AuthCtx>({ user: null, isAuthed: false, logout: () => {} });
+const Ctx = createContext<AuthCtx>({ user: null, isAuthed: false, ready: false, logout: () => {} });
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const [user, setUser] = useState<User | null>(() => authService.current());
+  const [user, setUser] = useState<User | null>(null);
+  const [ready, setReady] = useState(false);
   useEffect(() => {
-    const sync = () => setUser(authService.current());
-    const a = storage.subscribe(KEYS.session, sync);
-    const b = storage.subscribe(KEYS.users, sync);
+    const unsub = subscribeSession(() => {
+      setUser(getCurrentUser());
+      setReady(isSessionReady());
+    });
+    void loadCurrentUser();
+    const { data } = supabase.auth.onAuthStateChange((event) => {
+      if (event === 'SIGNED_OUT') clearCurrentUser();
+      else if (event === 'SIGNED_IN' || event === 'USER_UPDATED') setTimeout(() => void loadCurrentUser(), 0);
+    });
     return () => {
-      a();
-      b();
+      unsub();
+      data.subscription.unsubscribe();
     };
   }, []);
-  return <Ctx.Provider value={{ user, isAuthed: !!user, logout: authService.logout }}>{children}</Ctx.Provider>;
+  return <Ctx.Provider value={{ user, isAuthed: !!user, ready, logout: () => void authService.logout() }}>{children}</Ctx.Provider>;
 }
 
 export const useAuth = () => useContext(Ctx);

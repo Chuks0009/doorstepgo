@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from '@/lib/router-compat';
 import { storage } from '@/services/storage';
 import { ensureSeed } from '@/services/api';
 import { validate, type Errors, type Schema } from '@/utils/validation';

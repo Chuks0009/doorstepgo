@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Bike, BookmarkPlus, Briefcase, Clock, House, MapPin, Package, Pencil, Plus, Star, Store, Trash2, type LucideIcon } from 'lucide-react';
 import { Button, ButtonLink, EmptyState, Input, Modal } from '@/components/ui';
