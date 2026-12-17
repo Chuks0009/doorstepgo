@@ -80,7 +80,7 @@ export function TierInfoModal({ tier, open, onClose, children }: { tier: Service
           <h3 className="flex items-center gap-2 text-base font-bold text-ink-900"><Gauge className="size-4 text-go-500" aria-hidden /> How pricing works</h3>
           <div className="mt-3 overflow-hidden rounded-xl border border-line">
             <table className="w-full text-sm">
-              <caption className="sr-only">Illustrative pricing components for {tier.name}</caption>
+              <caption className="sr-only">Pricing components for {tier.name}</caption>
               <tbody className="divide-y divide-line">
                 <tr><th scope="row" className="px-4 py-2.5 text-left font-medium text-text-2">{tier.id === 'sh-group' ? 'Base fare (per seat)' : 'Base fare'}</th><td className="px-4 py-2.5 text-right font-semibold">{naira(tier.baseFare)}</td></tr>
                 <tr><th scope="row" className="px-4 py-2.5 text-left font-medium text-text-2">Per kilometre</th><td className="px-4 py-2.5 text-right font-semibold">{naira(tier.perKm)}</td></tr>
@@ -93,7 +93,7 @@ export function TierInfoModal({ tier, open, onClose, children }: { tier: Service
               </tbody>
             </table>
           </div>
-          <p className="mt-2 text-xs text-muted">Illustrative demonstration rates. You always see an itemised estimate before confirming; your confirmed fare appears on your receipt.</p>
+          <p className="mt-2 text-xs text-muted">Current rates. You always see an itemised estimate before confirming; your confirmed fare appears on your receipt.</p>
         </section>
 
         <section>

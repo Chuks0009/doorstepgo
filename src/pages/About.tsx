@@ -117,7 +117,7 @@ function ValuesExplorer() {
               <Icon name={v.icon} className="size-8" />
             </span>
             <p className="mt-10 font-display text-[5rem] leading-none font-extrabold text-white/[0.06] select-none sm:text-[7rem]" aria-hidden>{String(active + 1).padStart(2, '0')}</p>
-            <h3 className="-mt-10 text-3xl font-bold sm:-mt-14 sm:text-4xl">{v.title}</h3>
+            <h3 className="font-headline -mt-10 text-3xl sm:-mt-14 sm:text-4xl">{v.title}</h3>
             <p className="mt-4 max-w-md text-lg leading-relaxed text-white/70">{v.body}</p>
           </motion.div>
         </AnimatePresence>
@@ -177,7 +177,7 @@ export default function AboutPage() {
           <div className="lg:sticky lg:top-28 lg:self-start">
             <Reveal><span className="eyebrow">Our story</span></Reveal>
             <Reveal delay={0.05}>
-              <h2 className="mt-4 text-3xl leading-[1.1] font-bold text-ink-900 sm:text-4xl lg:text-5xl">From a junction wait to a <span className="slash-go relative z-0">platform</span>.</h2>
+              <h2 className="font-headline mt-4 text-3xl leading-[1.1] text-ink-900 sm:text-4xl lg:text-5xl">From a junction wait to a <span className="slash-go relative z-0">platform</span>.</h2>
             </Reveal>
             <Reveal delay={0.1}>
               <p className="mt-5 text-lg leading-relaxed text-text-2">DoorstepGo exists to make mobility and logistics <strong className="text-ink-900">accessible, convenient and reliable</strong> for everyone — the student, the commuter, the trader, the small business and the rider who moves them all.</p>
@@ -195,7 +195,7 @@ export default function AboutPage() {
                   {i + 1}
                 </span>
                 <p className="text-xs font-bold tracking-[0.18em] text-go-600 uppercase">{s.k}</p>
-                <h3 className="mt-2 text-2xl font-bold text-ink-900">{s.title}</h3>
+                <h3 className="font-headline mt-2 text-2xl text-ink-900">{s.title}</h3>
                 <p className="mt-3 text-[17px] leading-relaxed text-text-2">{s.body}</p>
               </Reveal>
             ))}
@@ -274,10 +274,9 @@ export default function AboutPage() {
         <div className="container-x">
           <div className="flex flex-wrap items-end justify-between gap-4">
             <div>
-              <span className="eyebrow-dark">Our impact</span>
-              <h2 className="mt-4 max-w-xl text-3xl font-bold sm:text-4xl">Small trips. Big difference.</h2>
+              <span className="eyebrow-dark">At a glance</span>
+              <h2 className="font-headline mt-4 max-w-xl text-3xl sm:text-4xl">Small trips. Big difference.</h2>
             </div>
-            <DemoChip dark>Illustrative figures</DemoChip>
           </div>
           <div className="mt-12 grid gap-px overflow-hidden rounded-3xl bg-white/10 sm:grid-cols-2 lg:grid-cols-4">
             {stats.map((s, i) => (
@@ -425,7 +424,7 @@ export default function AboutPage() {
           <Reveal>
             <div className="relative rounded-[2rem] border border-line bg-canvas p-6 shadow-lift sm:p-8">
               <span aria-hidden className="absolute -top-3 left-8 h-1.5 w-24 rounded-full bg-go-sheen" />
-              <h3 className="text-2xl font-bold text-ink-900">Partner interest form</h3>
+              <h3 className="font-headline text-2xl text-ink-900">Partner interest form</h3>
               <p className="mt-1 mb-6 text-sm text-text-2">Takes under a minute. We’ll never share your details.</p>
               <PartnerForm />
             </div>

@@ -65,7 +65,7 @@ export function PageHero({
                 <span className="eyebrow-dark">{eyebrow}</span>
               </motion.div>
             )}
-            <motion.h1 initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className="mt-5 max-w-3xl text-4xl leading-[1.05] font-extrabold text-balance sm:text-5xl lg:text-6xl">
+            <motion.h1 initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className="font-headline mt-5 max-w-3xl text-4xl leading-[1.12] text-balance sm:text-5xl lg:text-6xl">
               {title}
             </motion.h1>
             {subtitle && (

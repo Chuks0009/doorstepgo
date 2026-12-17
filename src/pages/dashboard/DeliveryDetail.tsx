@@ -12,7 +12,7 @@ import { CopyButton, Panel, PersonCard, ReportProblemModal, RouteStack, Timeline
 import { useToast } from '@/context/ToastContext';
 import { usePageMeta } from '@/hooks';
 import { useDeliveries, usePayments } from '@/hooks/useData';
-import { deliveryService, notificationService } from '@/services/api';
+import { deliveryService } from '@/services/api';
 import { junctionLabel } from '@/config/locations';
 import { pricing, sizeOptions } from '@/config/pricing';
 import type { Contact, DeliveryBooking } from '@/types';
@@ -48,13 +48,13 @@ export default function DeliveryDetailPage() {
     return (
       <div>
         <DashPageHeader back={{ to: '/dashboard/deliveries', label: 'My deliveries' }} title="Delivery not found" />
-        <EmptyState icon="Package" title="We couldn't find that delivery" body={`No delivery matches “${id}” on this device. It may have been removed when demo data was reset.`} action={<ButtonLink to="/dashboard/deliveries" size="sm">Back to my deliveries</ButtonLink>} />
+        <EmptyState icon="Package" title="We couldn't find that delivery" body={`No delivery on your account matches “${id}”. Check the link, or find it in your deliveries list.`} action={<ButtonLink to="/dashboard/deliveries" size="sm">Back to my deliveries</ButtonLink>} />
       </div>
     );
 
   const d = delivery;
   const bucket = deliveryBucket(d);
-  const paid = d.paymentStatus === 'paid_demo';
+  const paid = d.paymentStatus === 'paid';
   const payment = payments.find((p) => p.bookingReference === d.reference);
   const size = sizeOptions.find((s) => s.id === d.packageSize);
   const canCancel = bucket === 'upcoming' && d.status !== 'cancellation_requested';
@@ -69,7 +69,7 @@ export default function DeliveryDetailPage() {
       ...d.fare.lines.map((l) => [l.label, naira(l.amount)] as [string, string]),
       ['Service & booking charges', naira(d.fare.serviceCharge)],
       ...(d.fare.discount ? [['Promo discount', `−${naira(d.fare.discount)}`] as [string, string]] : []),
-      ['Payment status', titleCase(d.paymentStatus.replace('_demo', ' (demo)'))],
+      ['Payment status', titleCase(d.paymentStatus)],
       ...(payment ? [['Payment reference', payment.reference] as [string, string]] : []),
       ...(d.proof ? [['Proof of delivery', `${titleCase(d.proof.method)} · ${formatDateTime(d.proof.at)}`] as [string, string]] : []),
     ], { heading: paid ? 'Delivery receipt' : 'Delivery summary', total: naira(d.fare.total) });
@@ -102,13 +102,13 @@ export default function DeliveryDetailPage() {
       {d.status === 'cancelled' && (
         <div role="status" className="mb-6 flex items-start gap-3 rounded-2xl border border-red-200 bg-crit-bg p-4 text-crit">
           <CircleX className="size-5 shrink-0" aria-hidden />
-          <div><p className="font-semibold">This delivery was cancelled</p><p className="text-sm text-text-2">{d.paymentStatus === 'refunded_demo' ? 'A simulated refund was issued.' : 'No payment was taken.'}</p></div>
+          <div><p className="font-semibold">This delivery was cancelled</p><p className="text-sm text-text-2">{d.paymentStatus === 'refunded' ? 'Your refund has been processed.' : 'No payment was taken.'}</p></div>
         </div>
       )}
       {d.status === 'cancellation_requested' && (
         <div role="status" className="mb-6 flex items-start gap-3 rounded-2xl border border-amber-200 bg-warn-bg p-4 text-warn">
           <Info className="size-5 shrink-0" aria-hidden />
-          <div><p className="font-semibold">Cancellation under review</p><p className="text-sm text-text-2">We'll confirm shortly and refund any simulated payment.</p></div>
+          <div><p className="font-semibold">Cancellation under review</p><p className="text-sm text-text-2">We'll confirm shortly and arrange any refund due.</p></div>
         </div>
       )}
 
@@ -244,17 +244,16 @@ function CancelDeliveryModal({ delivery, open, onClose }: { delivery: DeliveryBo
   const [busy, setBusy] = useState(false);
   const submit = async () => {
     setBusy(true);
-    // Demo: mark as requested and notify; ops confirms from the admin console.
-    deliveryService.update(delivery.id, { status: 'cancellation_requested', instructions: `${delivery.instructions ?? ''}\n[Cancellation requested: ${reason.trim() || 'No reason given'}]`.trim() });
-    await notificationService.send({ type: 'booking_cancelled', title: 'Cancellation requested', body: `We received your request to cancel ${delivery.reference}. We'll confirm shortly.`, channels: ['in_app', 'email'], reference: delivery.reference, link: `/dashboard/deliveries/${delivery.id}` });
+    const res = await deliveryService.requestCancellation(delivery.id, reason.trim() || 'No reason given');
     setBusy(false);
-    toast({ title: 'Cancellation requested', body: `${delivery.reference} will be reviewed shortly.` });
+    if (!res.ok) return toast({ title: 'Could not cancel', body: res.error, tone: 'error' });
+    toast({ title: res.data.status === 'cancelled' ? 'Delivery cancelled' : 'Cancellation requested', body: res.data.status === 'cancelled' ? `${delivery.reference} has been cancelled.` : `${delivery.reference} will be reviewed shortly.` });
     onClose();
   };
   return (
     <Modal open={open} onClose={onClose} title="Cancel this delivery?" description={delivery.reference} footer={<><Button variant="ghost" onClick={onClose}>Keep delivery</Button><Button variant="danger" onClick={submit} loading={busy}>Request cancellation</Button></>}>
       <div className="space-y-4">
-        <p className="flex gap-2 rounded-2xl bg-ok-bg p-4 text-sm text-ok"><CircleCheck className="size-5 shrink-0" aria-hidden /> No rider has been assigned yet, so cancellation is free{delivery.paymentStatus === 'paid_demo' ? ' and your simulated payment will be refunded' : ''}.</p>
+        <p className="flex gap-2 rounded-2xl bg-ok-bg p-4 text-sm text-ok"><CircleCheck className="size-5 shrink-0" aria-hidden /> No rider has been assigned yet, so cancellation is free{delivery.paymentStatus === 'paid' ? ' and our team will arrange your refund' : ''}.</p>
         <Textarea label="Reason" optional value={reason} onChange={(e) => setReason(e.target.value)} maxLength={300} placeholder="Help us improve — why are you cancelling?" />
       </div>
     </Modal>

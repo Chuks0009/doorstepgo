@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import {
   ArrowUpRight, CalendarClock, CircleAlert, CircleCheck, CircleX, CreditCard, Info, Lock, Megaphone, PencilLine, Printer, Radar, Repeat, Users,
 } from 'lucide-react';
-import { Badge, Button, ButtonLink, EmptyState, Input, Modal, StatusBadge, Stepper, Textarea } from '@/components/ui';
+import { Button, ButtonLink, EmptyState, Input, Modal, StatusBadge, Stepper, Textarea } from '@/components/ui';
 import { FareBreakdown } from '@/components/booking/FareBreakdown';
 import { DashPageHeader } from '@/components/dashboard/DashPageHeader';
 import { ActiveTripCard } from '@/components/dashboard/ActiveTripCard';
@@ -64,7 +64,7 @@ export default function BookingDetailPage() {
     return (
       <div>
         <DashPageHeader back={{ to: '/dashboard/bookings', label: 'My bookings' }} title="Booking not found" />
-        <EmptyState icon="Inbox" title="We couldn't find that booking" body={`No booking matches “${id}” on this device. It may have been removed when demo data was reset.`} action={<ButtonLink to="/dashboard/bookings" size="sm">Back to my bookings</ButtonLink>} />
+        <EmptyState icon="Inbox" title="We couldn't find that booking" body={`No booking on your account matches “${id}”. Check the link, or find it in your bookings list.`} action={<ButtonLink to="/dashboard/bookings" size="sm">Back to my bookings</ButtonLink>} />
       </div>
     );
 
@@ -73,7 +73,7 @@ export default function BookingDetailPage() {
   const canModify = bookingService.canModify(b);
   const canCancel = bookingService.canCancel(b);
   const tier = findTier(b.tierId);
-  const paid = b.paymentStatus === 'paid_demo';
+  const paid = b.paymentStatus === 'paid';
   const payment = payments.find((p) => p.bookingReference === b.reference);
   const trackable = bucket === 'active' || bucket === 'upcoming';
 
@@ -87,16 +87,16 @@ export default function BookingDetailPage() {
       ...b.fare.lines.map((l) => [l.label, naira(l.amount)] as [string, string]),
       ['Service & booking charges', naira(b.fare.serviceCharge)],
       ...(b.fare.discount ? [['Promo discount', `−${naira(b.fare.discount)}`] as [string, string]] : []),
-      ['Payment status', titleCase(b.paymentStatus.replace('_demo', ' (demo)'))],
+      ['Payment status', titleCase(b.paymentStatus)],
       ...(payment ? [['Payment reference', payment.reference] as [string, string]] : []),
     ], { heading: paid ? 'Trip receipt' : 'Booking summary', total: naira(b.fare.total) });
     if (!ok) toast({ title: 'Pop-up blocked', body: 'Allow pop-ups for this site to print your receipt.', tone: 'error' });
   };
 
   const banner = (() => {
-    if (b.status === 'modification_requested') return { tone: 'warn', icon: <PencilLine className="size-5" />, title: 'Change request received', body: 'Our team is reviewing your requested changes. You will get a notification once they are confirmed (demo).' };
-    if (b.status === 'cancellation_requested') return { tone: 'warn', icon: <CircleAlert className="size-5" />, title: 'Cancellation under review', body: 'We will confirm shortly and issue any refund due (demo).' };
-    if (b.status === 'cancelled') return { tone: 'crit', icon: <CircleX className="size-5" />, title: 'This booking was cancelled', body: b.paymentStatus === 'refunded_demo' ? 'A simulated refund was issued to your original payment method.' : 'No payment was taken for this booking.' };
+    if (b.status === 'modification_requested') return { tone: 'warn', icon: <PencilLine className="size-5" />, title: 'Change request received', body: 'Our team is reviewing your requested changes. You will get a notification once they are confirmed.' };
+    if (b.status === 'cancellation_requested') return { tone: 'warn', icon: <CircleAlert className="size-5" />, title: 'Cancellation under review', body: 'We will confirm shortly and arrange any refund due.' };
+    if (b.status === 'cancelled') return { tone: 'crit', icon: <CircleX className="size-5" />, title: 'This booking was cancelled', body: b.paymentStatus === 'refunded' ? 'Your refund has been processed.' : 'No payment was taken for this booking.' };
     if (b.status === 'completed') return { tone: 'ok', icon: <CircleCheck className="size-5" />, title: 'Trip completed', body: `Thanks for riding with ${b.driver?.name.split(' ')[0] ?? 'us'}. Your receipt is ready to print.` };
     return null;
   })();
@@ -173,7 +173,7 @@ export default function BookingDetailPage() {
             <TimelineList events={b.timeline} />
           </Panel>
 
-          <Panel title="Manage booking" subtitle="Changes and cancellations are reviewed by our team (demo).">
+          <Panel title="Manage booking" subtitle="Changes and cancellations are reviewed by our team.">
             <div className="space-y-3">
               <ActionRow
                 icon={<PencilLine />}
@@ -204,15 +204,15 @@ export default function BookingDetailPage() {
             {payment && <p className="mt-3 text-[13px] text-text-2">Ref <span className="font-mono font-semibold">{payment.reference}</span> · {formatDateTime(payment.createdAt)}</p>}
             {b.paymentStatus === 'unpaid' && b.status !== 'cancelled' && (
               <>
-                <p className="mt-3 text-sm text-text-2">Pay now to lock in your trip. Payment is simulated — no real money is charged.</p>
-                <ButtonLink to={`/checkout/${b.reference}`} block className="mt-4" iconRight={<ArrowUpRight className="size-4" />}>Pay {naira(b.fare.total)} now</ButtonLink>
+                <p className="mt-3 text-sm text-text-2">Pay your driver on arrival — cash, transfer, mobile money or card (POS). Your receipt updates as soon as payment is recorded.</p>
+                <ButtonLink to={`/checkout/${b.reference}`} variant="outline" block className="mt-4" iconRight={<ArrowUpRight className="size-4" />}>View booking confirmation</ButtonLink>
               </>
             )}
-            {b.paymentStatus === 'refunded_demo' && <p className="mt-3 text-sm text-text-2">Refunded to your original method (simulated).</p>}
+            {b.paymentStatus === 'refunded' && <p className="mt-3 text-sm text-text-2">This payment was refunded.</p>}
           </Panel>
           <div className="flex gap-2 rounded-2xl border border-dashed border-line-strong p-4 text-[13px] text-text-2">
             <Info className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden />
-            <p>Driver details, ETA and payments on this page are simulated for demonstration. No real driver is dispatched.</p>
+            <p>This page updates live as our team assigns your driver and records payment.</p>
           </div>
         </aside>
       </div>
@@ -278,7 +278,7 @@ function CancelModal({ booking, open, onClose }: { booking: RideBooking; open: b
   const [busy, setBusy] = useState(false);
   const minutes = (Date.now() - new Date(booking.createdAt).getTime()) / 60000;
   const free = booking.status !== 'driver_assigned' || minutes <= pricing.cancellation.freeWindowMinutes;
-  const paid = booking.paymentStatus === 'paid_demo';
+  const paid = booking.paymentStatus === 'paid';
 
   const submit = async () => {
     const r = reason === 'Other' ? other.trim() : reason;
@@ -288,7 +288,8 @@ function CancelModal({ booking, open, onClose }: { booking: RideBooking; open: b
     const res = await bookingService.requestCancellation(booking.id, r);
     setBusy(false);
     if (!res.ok) return toast({ title: 'Could not cancel', body: res.error, tone: 'error' });
-    toast({ title: 'Booking cancelled', body: paid ? 'A simulated refund has been issued.' : `${booking.reference} has been cancelled.` });
+    const done = res.data.status === 'cancelled';
+    toast({ title: done ? 'Booking cancelled' : 'Cancellation requested', body: done ? (paid ? 'Our team will arrange your refund.' : `${booking.reference} has been cancelled.`) : 'Your driver is already assigned — our team will confirm shortly.' });
     onClose();
   };
 
@@ -301,7 +302,7 @@ function CancelModal({ booking, open, onClose }: { booking: RideBooking; open: b
             <p className="font-semibold">{free ? 'Free cancellation' : `A ${naira(pricing.cancellation.lateFee)} late-cancellation fee may apply`}</p>
             <p className="text-text-2">
               {free
-                ? `No driver is on the way yet${paid ? ', so your simulated payment will be refunded in full.' : '.'}`
+                ? `No driver is on the way yet${paid ? ', so any payment will be refunded in full.' : '.'}`
                 : `Your driver was assigned more than ${pricing.cancellation.freeWindowMinutes} minutes ago.`}
             </p>
           </div>
@@ -319,7 +320,6 @@ function CancelModal({ booking, open, onClose }: { booking: RideBooking; open: b
           {err && <p role="alert" className="mt-2 text-[13px] font-medium text-crit">{err}</p>}
         </fieldset>
         {reason === 'Other' && <Textarea label="Tell us more" required value={other} onChange={(e) => setOther(e.target.value)} maxLength={300} />}
-        <Badge tone="neutral">Demo — no real charges or refunds</Badge>
       </div>
     </Modal>
   );

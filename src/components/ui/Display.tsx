@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { motion, type HTMLMotionProps } from 'framer-motion';
-import { Check, Circle, ChevronRight, FlaskConical, Home, ImageOff, Star } from 'lucide-react';
+import { Check, Circle, ChevronRight, Home, ImageOff, Info, Star } from 'lucide-react';
 import { iconRegistry } from './iconRegistry';
 import { cn, initials } from '@/utils';
 import { site } from '@/config/site';
@@ -60,8 +60,7 @@ const statusMap: Record<BookingStatus | DeliveryStage | PaymentStatus | QuoteSta
   approaching: ['go', 'Approaching'],
   delivered: ['ok', 'Delivered'],
   unpaid: ['neutral', 'Unpaid'],
-  paid_demo: ['ok', 'Paid (demo)'],
-  refunded_demo: ['neutral', 'Refunded (demo)'],
+  refunded: ['neutral', 'Refunded'],
   failed: ['crit', 'Failed'],
   new: ['go', 'New'],
   reviewing: ['info', 'Reviewing'],
@@ -74,6 +73,10 @@ const statusMap: Record<BookingStatus | DeliveryStage | PaymentStatus | QuoteSta
   paused: ['neutral', 'Paused'],
   open: ['warn', 'Open'],
   resolved: ['ok', 'Resolved'],
+  placed: ['go', 'Order placed'],
+  paid: ['ok', 'Paid'],
+  packing: ['info', 'Shopping & packing'],
+  out_for_delivery: ['go', 'Out for delivery'],
 };
 
 export function StatusBadge({ status, className }: { status: string; className?: string }) {
@@ -88,7 +91,7 @@ export function SectionHeading({ eyebrow, title, subtitle, align = 'left', dark,
       <div className={cn('max-w-2xl', align === 'center' && 'mx-auto')}>
         {eyebrow && <Reveal><span className={dark ? 'eyebrow-dark' : 'eyebrow'}>{eyebrow}</span></Reveal>}
         <Reveal delay={0.05}>
-          <h2 className={cn('mt-4 text-3xl leading-[1.1] font-bold text-balance sm:text-4xl lg:text-[2.75rem]', dark ? 'text-white' : 'text-ink-900')}>{title}</h2>
+          <h2 className={cn('font-headline mt-4 text-3xl leading-[1.1] text-balance sm:text-4xl lg:text-[2.75rem]', dark ? 'text-white' : 'text-ink-900')}>{title}</h2>
         </Reveal>
         {subtitle && (
           <Reveal delay={0.1}>
@@ -189,12 +192,12 @@ export function Breadcrumbs({ items, dark }: { items: { label: string; to?: stri
   );
 }
 
-/* ---------- Demo notice ---------- */
-export function DemoNotice({ children, className, compact }: { children?: ReactNode; className?: string; compact?: boolean }) {
+/* ---------- Info note ---------- */
+export function InfoNote({ children, className, compact }: { children?: ReactNode; className?: string; compact?: boolean }) {
   return (
     <div role="note" className={cn('flex items-start gap-2.5 rounded-xl border border-dashed border-brand-200 bg-brand-50/70 text-brand-800', compact ? 'px-3 py-2 text-xs' : 'px-4 py-3 text-[13px]', className)}>
-      <FlaskConical className={cn('mt-0.5 shrink-0', compact ? 'size-3.5' : 'size-4')} aria-hidden />
-      <p className="leading-relaxed">{children ?? site.demoNotice}</p>
+      <Info className={cn('mt-0.5 shrink-0', compact ? 'size-3.5' : 'size-4')} aria-hidden />
+      <p className="leading-relaxed">{children ?? site.paymentNotice}</p>
     </div>
   );
 }

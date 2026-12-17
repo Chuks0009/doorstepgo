@@ -5,6 +5,7 @@ export const servicesMenu: NavLink[] = [
   { label: 'Tricycle Services', to: '/services/tricycle', description: 'Covered keke, group & cargo trips', icon: 'CarTaxiFront' },
   { label: 'Shuttle Services', to: '/services/shuttle', description: 'Vans, airport runs, events & intercity', icon: 'Bus' },
   { label: 'Delivery & Logistics', to: '/services/delivery', description: 'Parcels, market pickup, same-day', icon: 'Package' },
+  { label: 'Interstate Travel', to: '/interstate', description: 'UNIZIK to Lagos, Abuja, Enugu & Ghana', icon: 'Route', badge: 'New' },
   { label: 'Business Transportation', to: '/request-quote?type=business', description: 'Staff movement & scheduled logistics', icon: 'Briefcase', badge: 'Quote' },
 ];
 
@@ -28,6 +29,7 @@ export const footerNav = {
     { label: 'Tricycle Services', to: '/services/tricycle' },
     { label: 'Shuttle Services', to: '/services/shuttle' },
     { label: 'Delivery Services', to: '/services/delivery' },
+    { label: 'Interstate Travel', to: '/interstate' },
     { label: 'Business Logistics', to: '/request-quote?type=business' },
   ],
   Customers: [
@@ -39,6 +41,8 @@ export const footerNav = {
   'Useful Links': [
     { label: 'Book a Ride', to: '/booking' },
     { label: 'Schedule a Delivery', to: '/delivery' },
+    { label: 'Marketplace', to: '/marketplace' },
+    { label: 'Track Market Order', to: '/marketplace/track' },
     { label: 'Track Booking', to: '/track-booking' },
     { label: 'Request a Quote', to: '/request-quote' },
     { label: 'FAQs', to: '/faq' },

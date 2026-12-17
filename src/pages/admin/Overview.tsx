@@ -4,8 +4,8 @@ import { Activity, ArrowRight, Bike, CalendarCheck, CircleAlert, Download, Messa
 import { ButtonLink, StatusBadge } from '@/components/ui';
 import { AdminHeader, ChipGroup, KpiTile, Legend, Panel, ToolBtn, tableCls } from '@/components/admin/kit';
 import { Donut, Heatmap, StackRows, StackedBars } from '@/components/admin/charts';
-import { SERIES, buildActivity, dailyVolume, deliveryEta, fleet, fmtInt, hourlyDemand, isUnassigned, mixByArea, needsApproval, pctDelta, revenueByService, riderMeta, trend, type SeriesKey } from '@/components/admin/data';
-import { useBookings, useDeliveries, useMerchants, useMessages, usePayments, useQuotes } from '@/hooks/useData';
+import { SERIES, buildActivity, dailySeries, dailyVolume, deliveryEta, fmtInt, hourlyDemand, isUnassigned, mixByArea, needsApproval, pctDelta, revenueByService, riderStatus } from '@/components/admin/data';
+import { useBookings, useDeliveries, useDrivers, useMerchants, useMessages, usePayments, useQuotes } from '@/hooks/useData';
 import { useInterval, usePageMeta } from '@/hooks';
 import { useToast } from '@/context/ToastContext';
 import { DEFAULT_CITY, cities } from '@/config/locations';
@@ -22,6 +22,7 @@ export default function OverviewPage() {
   const messages = useMessages();
   const merchants = useMerchants();
   const payments = usePayments();
+  const drivers = useDrivers();
   const toast = useToast();
   const [, setTick] = useState(0);
   useInterval(() => setTick((t) => t + 1), 30_000);
@@ -32,20 +33,22 @@ export default function OverviewPage() {
   const inFlight = deliveries.filter((d) => d.stage !== 'received' && d.stage !== 'delivered' && d.status !== 'cancelled').length;
   const daily = useMemo(() => dailyVolume(bookings, deliveries, 14), [bookings, deliveries]);
   const todayTotal = SERIES.reduce((s, x) => s + daily[daily.length - 1].values[x.key], 0);
-  const realRevenue = payments.filter((p) => p.status === 'paid_demo').reduce((s, p) => s + p.amount, 0);
+  const paid = payments.filter((p) => p.status === 'paid');
+  const collectedToday = paid.filter((p) => p.createdAt.slice(0, 10) === today).reduce((s, p) => s + p.amount, 0);
   const revenue = useMemo(() => revenueByService(bookings, deliveries), [bookings, deliveries]);
   const revenueTotal = SERIES.reduce((s, x) => s + revenue[x.key], 0);
-  const todayRevenue = SERIES.reduce((s, x) => s + daily[daily.length - 1].values[x.key] * ({ motorcycle: 2600, tricycle: 2100, delivery: 3200, shuttle: 28000 } as Record<SeriesKey, number>)[x.key], 0) + realRevenue * 0.1;
-  const avgRating = fleet.reduce((s, d) => s + d.rating, 0) / fleet.length;
+  const activeRiders = drivers.filter((d) => d.active !== false);
+  const ridersAvailable = activeRiders.filter((d) => riderStatus(d, bookings, deliveries) !== 'offline').length;
   const newQuotes = quotes.filter((q) => q.status === 'new').length;
+  const bookingsPerDay = daily.map((d) => SERIES.reduce((s, x) => s + d.values[x.key], 0));
 
   const kpis = [
-    { label: 'Active trips', value: fmtInt(activeTrips + 37), series: trend('trips', activeTrips + 37), icon: <Bike />, hint: `${activeTrips} from live records + network sim` },
-    { label: 'Deliveries in progress', value: fmtInt(inFlight + 24), series: trend('deliv', inFlight + 24), icon: <Package />, hint: `${inFlight} live in this browser`, color: '#0EA5A4' },
-    { label: "Today's bookings", value: fmtInt(todayTotal), series: daily.map((d) => SERIES.reduce((s, x) => s + d.values[x.key], 0)), icon: <CalendarCheck />, hint: formatDate(today, { weekday: 'short', day: 'numeric', month: 'short' }) },
-    { label: 'Revenue today (demo)', value: compactNaira(todayRevenue), series: trend('rev', todayRevenue), icon: <Wallet />, hint: 'Simulated — no real payments', color: '#FF6A13' },
-    { label: 'Avg rider rating', value: avgRating.toFixed(2), series: trend('rating', avgRating, 14, 0.02), icon: <Star />, hint: `${fleet.length} riders on roster` },
-    { label: 'New quote requests', value: String(newQuotes), series: trend('quotes', Math.max(1, newQuotes), 14, 0.6), icon: <MessageSquareQuote />, hint: `${quotes.length} total in inbox`, color: '#8B5CF6' },
+    { label: 'Active trips', value: fmtInt(activeTrips), series: dailySeries(bookings.filter((b) => b.status !== 'cancelled').map((b) => b.createdAt)), icon: <Bike />, hint: 'Driver assigned, arriving or on trip' },
+    { label: 'Deliveries in progress', value: fmtInt(inFlight), series: dailySeries(deliveries.filter((d) => d.status !== 'cancelled').map((d) => d.createdAt)), icon: <Package />, hint: 'Collected or on the way', color: '#0EA5A4' },
+    { label: "Today's bookings", value: fmtInt(todayTotal), series: bookingsPerDay, icon: <CalendarCheck />, hint: formatDate(today, { weekday: 'short', day: 'numeric', month: 'short' }) },
+    { label: 'Collected today', value: compactNaira(collectedToday), series: dailySeries(paid.map((p) => p.createdAt), 14, paid.map((p) => p.amount)), icon: <Wallet />, hint: `${paid.filter((p) => p.createdAt.slice(0, 10) === today).length} payments recorded`, color: '#FF6A13' },
+    { label: 'Riders available', value: `${ridersAvailable}/${activeRiders.length}`, series: undefined, icon: <Star />, hint: activeRiders.length ? 'Available or on a trip now' : 'Add riders in Riders & fleet' },
+    { label: 'New quote requests', value: String(newQuotes), series: dailySeries(quotes.map((q) => q.createdAt)), icon: <MessageSquareQuote />, hint: `${quotes.length} total in inbox`, color: '#8B5CF6' },
   ];
 
   const barData = daily.slice(range === '7' ? -7 : -14).map((d) => ({ label: formatDate(d.iso, { day: 'numeric', month: 'short' }), sub: formatDate(d.iso, { weekday: 'long', day: 'numeric', month: 'short' }), values: d.values }));
@@ -68,21 +71,20 @@ export default function OverviewPage() {
   const coverage = cities.map((c) => {
     const b = bookings.filter((x) => x.pickup.cityId === c.id).length;
     const d = deliveries.filter((x) => x.pickup.cityId === c.id).length;
-    const rostered = fleet.filter((r) => riderMeta(r).cityId === c.id).length;
     // area mix covers the launch city only
     const week = c.id === DEFAULT_CITY ? mix.reduce((t, row) => t + SERIES.reduce((s, x) => s + row.values[x.key], 0), 0) : 0;
-    // roster riders + simulated network riders proportional to demand
-    return { c, b, d, riders: c.active ? rostered + Math.round(week / 40) : 0, week };
+    const riders = c.id === DEFAULT_CITY ? activeRiders.filter((r) => riderStatus(r, bookings, deliveries) !== 'offline').length : 0;
+    return { c, b, d, riders, week };
   });
 
   const exportCsv = () => {
     const rows = [['date', ...SERIES.map((s) => s.key), 'total'], ...daily.map((d) => [d.iso, ...SERIES.map((s) => String(d.values[s.key])), String(SERIES.reduce((a, s) => a + d.values[s.key], 0))])];
     const blob = new Blob([rows.map((r) => r.join(',')).join('\n')], { type: 'text/csv' });
     const url = URL.createObjectURL(blob);
-    const a = Object.assign(document.createElement('a'), { href: url, download: `doorstepgo-bookings-${today}-demo.csv` });
+    const a = Object.assign(document.createElement('a'), { href: url, download: `doorstepgo-bookings-${today}.csv` });
     a.click();
     URL.revokeObjectURL(url);
-    toast({ title: 'CSV exported', body: '14-day booking volume (simulated data).', tone: 'success' });
+    toast({ title: 'CSV exported', body: '14-day booking volume.', tone: 'success' });
   };
 
   return (
@@ -90,7 +92,7 @@ export default function OverviewPage() {
       <AdminHeader
         eyebrow="Operations"
         title="Operations overview"
-        description="Network health across rides, deliveries and quotes. Charts blend records created in this browser with deterministic simulated history."
+        description="Network health across rides, deliveries and quotes — live from the database."
         actions={
           <>
             <ToolBtn onClick={exportCsv}><Download /> Export CSV</ToolBtn>
@@ -120,7 +122,7 @@ export default function OverviewPage() {
       )}
 
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-6">
-        {kpis.map((k) => <KpiTile key={k.label} {...k} delta={pctDelta(k.series)} />)}
+        {kpis.map((k) => <KpiTile key={k.label} {...k} delta={k.series ? pctDelta(k.series) : undefined} />)}
       </div>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-3">
@@ -133,8 +135,8 @@ export default function OverviewPage() {
           <Legend items={totals.map((t) => ({ label: t.label, color: t.color, value: fmtInt(t.value) }))} className="mb-3" />
           <StackedBars title={`Bookings per day, last ${range} days`} data={barData} series={SERIES} format={(n) => fmtInt(n)} height={250} />
         </Panel>
-        <Panel title="Revenue by service" subtitle="Last 30 days · demo figures">
-          <Donut title="Revenue share by service" data={SERIES.map((s) => ({ key: s.key, label: s.label, color: s.color, value: revenue[s.key] }))} center={{ label: '30-day revenue', value: compactNaira(revenueTotal) }} format={compactNaira} />
+        <Panel title="Booked value by service" subtitle="Last 30 days · estimated fares of non-cancelled jobs">
+          <Donut title="Revenue share by service" data={SERIES.map((s) => ({ key: s.key, label: s.label, color: s.color, value: revenue[s.key] }))} center={{ label: '30-day booked value', value: compactNaira(revenueTotal) }} format={compactNaira} />
         </Panel>
       </div>
 
@@ -143,7 +145,7 @@ export default function OverviewPage() {
           <Legend items={SERIES} className="mb-3" />
           <StackRows title="Service mix by Awka area" rows={mix} series={SERIES} />
         </Panel>
-        <Panel title="Hourly demand" subtitle="Requests by weekday and hour (typical week, simulated)">
+        <Panel title="Hourly demand" subtitle="Scheduled trips by weekday and hour">
           <Heatmap title="Hourly demand heatmap" rows={DAYS} cols={HOURS} values={heat} />
         </Panel>
       </div>
@@ -197,7 +199,7 @@ export default function OverviewPage() {
               </tbody>
             </table>
           </div>
-          <p className="border-t border-line px-4 py-2.5 text-[11px] text-muted">Revenue shown on this console is simulated ({naira(realRevenue)} recorded as demo payments in this browser). No real money is processed.</p>
+          <p className="border-t border-line px-4 py-2.5 text-[11px] text-muted">{naira(paid.reduce((s, p) => s + p.amount, 0))} collected in total from recorded payments.</p>
         </Panel>
       </div>
     </div>

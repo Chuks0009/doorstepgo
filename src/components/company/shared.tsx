@@ -123,8 +123,8 @@ export function CopyButton({ value, label = 'Copy', className, dark }: { value: 
   );
 }
 
-/** Small "interface demo" chip used on simulated UI. */
-export function DemoChip({ children = 'Interface demo', dark, className }: { children?: ReactNode; dark?: boolean; className?: string }) {
+/** Small "preview" chip used on interactive illustrations of the product. */
+export function DemoChip({ children = 'Preview', dark, className }: { children?: ReactNode; dark?: boolean; className?: string }) {
   return (
     <span className={cn('inline-flex items-center gap-1.5 rounded-full border border-dashed px-2.5 py-0.5 text-[11px] font-bold tracking-wide uppercase', dark ? 'border-white/25 text-white/70' : 'border-brand-300 bg-brand-50/60 text-brand-700', className)}>
       <span className="size-1.5 rounded-full bg-go-500" aria-hidden />

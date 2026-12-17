@@ -53,7 +53,7 @@ export function DeliverySection() {
                 </div>
 
                 <div className="relative p-6 sm:p-9">
-                  <h3 className="text-3xl font-bold sm:text-4xl">{market?.name ?? 'Market Pickup'}</h3>
+                  <h3 className="font-headline text-3xl sm:text-4xl">{market?.name ?? 'Market Pickup'}</h3>
                   <p className="mt-3 max-w-md text-[15px] leading-relaxed text-white/75">{market?.description}</p>
                   <div className="mt-6 flex flex-wrap items-center gap-4">
                     <ButtonLink to="/delivery?category=market-pickup" size="lg" iconRight={<ArrowRight className="size-4" />}>Send a rider to the market</ButtonLink>

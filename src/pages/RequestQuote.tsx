@@ -6,7 +6,7 @@ import {
   Mail, MapPinned, Package, Phone, Repeat, Route as RouteIcon, Send, Sparkles, User, Users, Weight,
 } from 'lucide-react';
 import { PageHero } from '@/components/layout/PageHero';
-import { Badge, Button, ButtonLink, DemoNotice, ExternalButton, Input, Select, Stepper, Textarea, WhatsappGlyph } from '@/components/ui';
+import { Badge, Button, ButtonLink, InfoNote, ExternalButton, Input, Select, Stepper, Textarea, WhatsappGlyph } from '@/components/ui';
 import { LocationPicker, type LocationValue } from '@/components/booking/LocationPicker';
 import { locationFromParams, locationKeys, locationRules, pickErrors, placeLabel } from '@/components/booking/locationRules';
 import { SuccessBadge } from '@/components/booking/Celebration';
@@ -179,7 +179,7 @@ export default function RequestQuotePage() {
       });
       setSubmitted(q);
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      toast({ title: 'Quote request received', body: `Reference ${q.reference} (demo).` });
+      toast({ title: 'Quote request received', body: `Reference ${q.reference}. We'll be in touch shortly.` });
     } catch {
       toast({ title: 'Something went wrong', body: 'Please try again.', tone: 'error' });
     } finally {
@@ -205,7 +205,7 @@ export default function RequestQuotePage() {
                 <p className="text-xs text-white/60">{l}</p>
               </div>
             ))}
-            <p className="col-span-3 mt-3 border-t border-white/10 pt-3 text-[11px] text-white/45">*Target times during operating hours (demonstration).</p>
+            <p className="col-span-3 mt-3 border-t border-white/10 pt-3 text-[11px] text-white/45">*Target times during operating hours.</p>
           </div>
         }
       />
@@ -320,7 +320,7 @@ export default function RequestQuotePage() {
               <div className="flex flex-col gap-4 rounded-3xl bg-ink-900 p-5 text-white sm:flex-row sm:items-center sm:justify-between sm:p-6">
                 <p className="flex items-start gap-2.5 text-sm text-white/70">
                   <FlaskConical className="mt-0.5 size-4 shrink-0 text-go-300" aria-hidden />
-                  Demonstration form — your request is saved in this browser only. No backend is connected yet.
+                  Your request goes straight to our operations team. We'll reply by email or phone.
                 </p>
                 <Button type="submit" size="lg" loading={busy} iconRight={<Send className="size-4" />} className="shrink-0">Request my quote</Button>
               </div>
@@ -376,7 +376,7 @@ function QuoteAside() {
       </div>
       <div className="rounded-3xl border border-line bg-white p-5 shadow-soft">
         <p className="flex items-center gap-2 font-display font-semibold text-ink-900"><Clock className="size-4 text-brand-600" aria-hidden /> Response time</p>
-        <p className="mt-1.5 text-sm text-text-2">We aim to acknowledge requests within 2 hours and send a detailed quote within 24 hours during operating hours (demonstration targets).</p>
+        <p className="mt-1.5 text-sm text-text-2">We aim to acknowledge requests within 2 hours and send a detailed quote within 24 hours during operating hours.</p>
         <dl className="mt-3 space-y-1 text-[13px]">
           {site.hours.map((h) => (
             <div key={h.days} className="flex justify-between gap-3"><dt className="text-text-2">{h.days}</dt><dd className="font-medium text-ink-900">{h.time}</dd></div>
@@ -418,7 +418,7 @@ function Confirmation({ q, onNew }: { q: QuoteRequest; onNew: () => void }) {
         <div className="container-x pt-[calc(72px+3rem)] pb-24 text-center">
           <motion.div initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} className="flex flex-col items-center">
             <SuccessBadge />
-            <h1 className="mt-6 text-3xl font-extrabold sm:text-5xl">Quote request <span className="text-gradient-go">received</span></h1>
+            <h1 className="font-headline mt-6 text-3xl sm:text-5xl">Quote request <span className="text-gradient-go">received</span></h1>
             <p className="mt-4 max-w-xl text-white/70">Thanks, {q.fullName.split(' ')[0]}. A DoorstepGo specialist will review your {q.serviceCategory.toLowerCase()} request.</p>
             <div className="mt-8 flex flex-wrap items-center justify-center gap-3 rounded-2xl border border-white/15 bg-white/5 px-5 py-4 backdrop-blur">
               <span className="text-xs font-bold tracking-[0.16em] text-white/50 uppercase">Reference</span>
@@ -465,7 +465,7 @@ function Confirmation({ q, onNew }: { q: QuoteRequest; onNew: () => void }) {
                 ))}
               </dl>
             </div>
-            <DemoNotice>Demonstration submission — no backend connected yet. Your request is stored only in this browser and no one will contact you.</DemoNotice>
+            <InfoNote>Your request is with our team. We'll reply by phone or email, usually within 2 hours during operating hours.</InfoNote>
             <div className="grid gap-2">
               <Button size="lg" variant="ink" onClick={onNew} iconLeft={<Repeat className="size-4" />}>Submit another request</Button>
               <ExternalButton size="lg" variant="outline" href={whatsappLink(`Hello DoorstepGo 👋 Following up on quote ${q.reference}.`)} target="_blank" rel="noopener noreferrer" iconLeft={<WhatsappGlyph className="size-4 text-[#25D366]" />}>Follow up on WhatsApp</ExternalButton>

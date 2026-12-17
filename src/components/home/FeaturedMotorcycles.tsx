@@ -85,7 +85,7 @@ export function FeaturedMotorcycles() {
           </Link>
         </li>
       </ul>
-      <p className="container-x text-xs text-white/40">Starting prices are illustrative minimum fares; your estimate is shown before you book.</p>
+      <p className="container-x text-xs text-white/40">Starting prices are minimum fares; your estimate is shown before you book.</p>
     </section>
   );
 }

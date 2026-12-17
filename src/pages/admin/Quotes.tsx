@@ -3,20 +3,18 @@ import { ArrowLeft, Building2, Check, Copy, Eye, FileText, Mail, MessageCircle, 
 import type { QuoteRequest, QuoteStatus } from '@/types';
 import { Avatar, Button, ExternalButton, Modal, StatusBadge } from '@/components/ui';
 import { AdminHeader, ChipGroup, Kv, SearchField, ToolBtn } from '@/components/admin/kit';
-import { QUOTE_DRAFTS_KEY, QuoteDocument, VAT_RATE, draftTotals, printElement, type QuoteDraft } from '@/components/admin/QuoteDocument';
+import { QuoteDocument, VAT_RATE, draftTotals, printElement, type QuoteDraft } from '@/components/admin/QuoteDocument';
 import { customerWhatsapp, telHref } from '@/components/admin/data';
 import { useQuotes } from '@/hooks/useData';
-import { useMediaQuery, usePageMeta, useStore } from '@/hooks';
+import { useMediaQuery, usePageMeta } from '@/hooks';
 import { useToast } from '@/context/ToastContext';
 import { quoteService } from '@/services/api';
-import { storage } from '@/services/storage';
 import { site } from '@/config/site';
 import { cityName, junctionLabel } from '@/config/locations';
 import { cn, formatDate, formatDateTime, formatTime, naira, timeAgo, titleCase } from '@/utils';
 
 type Filter = 'all' | QuoteStatus;
 const STATUSES: QuoteStatus[] = ['new', 'reviewing', 'quoted', 'accepted', 'declined'];
-const readDrafts = () => storage.get<Record<string, QuoteDraft>>(QUOTE_DRAFTS_KEY, {});
 
 function suggestLines(q: QuoteRequest): QuoteDraft['lines'] {
   if (q.packageDetails) {
@@ -39,7 +37,6 @@ function suggestLines(q: QuoteRequest): QuoteDraft['lines'] {
 export default function QuotesPage() {
   usePageMeta('Quote requests');
   const quotes = useQuotes();
-  const drafts = useStore(QUOTE_DRAFTS_KEY, readDrafts);
   const toast = useToast();
   const wide = useMediaQuery('(min-width: 1024px)');
   const [filter, setFilter] = useState<Filter>('all');
@@ -57,7 +54,7 @@ export default function QuotesPage() {
   }, [wide, selId, sorted]);
   const sel = quotes.find((x) => x.id === selId) ?? null;
   const draft: QuoteDraft | undefined = sel
-    ? drafts[sel.id] ?? (sel.quotedAmount ? { lines: [{ label: `${sel.serviceCategory} — ${titleCase(sel.arrangement)}`, amount: sel.quotedAmount }], notes: '', vat: false, validDays: 14, preparedAt: sel.createdAt } : undefined)
+    ? sel.quoteDraft ?? (sel.quotedAmount ? { lines: [{ label: `${sel.serviceCategory} — ${titleCase(sel.arrangement)}`, amount: sel.quotedAmount }], notes: '', vat: false, validDays: 14, preparedAt: sel.createdAt } : undefined)
     : undefined;
 
   const setStatus = (x: QuoteRequest, status: QuoteStatus, msg: string) => {
@@ -263,8 +260,7 @@ function PrepareQuoteModal({ open, onClose, quote, existing, onSaved }: { open: 
   const save = () => {
     if (!valid) return;
     const draft: QuoteDraft = { lines: lines.map((l) => ({ label: l.label.trim(), amount: Number(l.amount) })), notes, vat, validDays, preparedAt: new Date().toISOString() };
-    storage.update<Record<string, QuoteDraft>>(QUOTE_DRAFTS_KEY, {}, (p) => ({ ...p, [quote.id]: draft }));
-    quoteService.update(quote.id, { status: 'quoted', quotedAmount: t.total });
+    quoteService.update(quote.id, { status: 'quoted', quotedAmount: t.total, quoteDraft: draft });
     toast({ title: 'Quote prepared', body: `${quote.reference} · ${naira(t.total)} — status set to Quoted.` });
     onSaved();
   };
@@ -329,7 +325,7 @@ function PreviewModal({ open, onClose, quote, draft }: { open: boolean; onClose:
       onClose={onClose}
       size="xl"
       title="Quotation preview"
-      description="Branded demo document — not a tax invoice."
+      description="Branded estimate — not a tax invoice."
       footer={
         <>
           <Button variant="ghost" size="sm" onClick={onClose}>Close</Button>

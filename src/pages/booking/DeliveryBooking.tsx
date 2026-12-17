@@ -6,7 +6,7 @@ import {
   Route as RouteIcon, ShieldCheck, ShoppingBasket, ShoppingCart, Store, Trash2, Truck, User, UserRound, Weight, Zap,
 } from 'lucide-react';
 import { PageHero } from '@/components/layout/PageHero';
-import { Badge, Button, Checkbox, ChoiceCard, DemoNotice, Icon, Input, ProgressSteps, Segmented, Select, SmartImage, Stepper, Textarea } from '@/components/ui';
+import { Badge, Button, Checkbox, ChoiceCard, InfoNote, Icon, Input, ProgressSteps, Segmented, Select, SmartImage, Stepper, Textarea } from '@/components/ui';
 import { FareBreakdown } from '@/components/booking/FareBreakdown';
 import { LocationPicker, rememberLocation, type LocationValue } from '@/components/booking/LocationPicker';
 import { locationFromParams, locationKeys, locationRules, pickErrors, samePlace } from '@/components/booking/locationRules';
@@ -319,7 +319,7 @@ export default function DeliveryBookingPage() {
           <div className="glass-dark rounded-3xl p-5">
             <p className="text-xs font-bold tracking-[0.16em] text-go-300 uppercase">How it works</p>
             <ol className="mt-3 space-y-3 text-sm">
-              {['Tell us what, where & when', 'See your itemised estimate', 'Pay (simulated) and track live', 'Recipient confirms with a code'].map((s, i) => (
+              {['Tell us what, where & when', 'See your itemised estimate', 'Track live, pay on delivery', 'Recipient confirms with a code'].map((s, i) => (
                 <li key={s} className="flex items-center gap-3">
                   <span className="grid size-7 shrink-0 place-items-center rounded-full bg-go-500 text-xs font-bold">{i + 1}</span>
                   <span className="text-white/85">{s}</span>
@@ -449,7 +449,7 @@ export default function DeliveryBookingPage() {
                     </FormSection>
 
                     <div className={cn('rounded-2xl border-2 p-4', errors.marketAck ? 'border-crit bg-crit-bg/40' : 'border-go-200 bg-go-50/60')} data-field="marketAck">
-                      <Checkbox name="marketAck" checked={v.marketAck} onChange={(c) => set('marketAck', c)} label="I understand the delivery fee does not include the cost of goods" description="Payment to sellers is arranged separately from this booking (demo)." />
+                      <Checkbox name="marketAck" checked={v.marketAck} onChange={(c) => set('marketAck', c)} label="I understand the delivery fee does not include the cost of goods" description="Payment to sellers is arranged separately from this booking." />
                       {errors.marketAck && <p role="alert" className="mt-2 text-[13px] font-medium text-crit">{errors.marketAck}</p>}
                     </div>
                   </div>
@@ -462,7 +462,7 @@ export default function DeliveryBookingPage() {
                     <FormSection title="Recipient" icon={<UserRound />} action={<Button size="sm" variant="ghost" onClick={iAmRecipient} className="min-h-11">I’m the recipient</Button>}>
                       <div className="grid gap-4 sm:grid-cols-2">
                         <Input label="Recipient full name" required icon={<User />} {...field('recipientName')} />
-                        <Input label="Recipient phone" required type="tel" inputMode="tel" icon={<Phone />} hint="They’ll receive the delivery code (demo)" {...field('recipientPhone')} />
+                        <Input label="Recipient phone" required type="tel" inputMode="tel" icon={<Phone />} hint="Share the delivery code with them — the rider needs it at hand-over" {...field('recipientPhone')} />
                       </div>
                     </FormSection>
                     <FormSection>
@@ -560,7 +560,7 @@ export default function DeliveryBookingPage() {
                         options={[{ value: 'immediate', label: 'Immediate', icon: <Zap className="size-4" aria-hidden /> }, { value: 'scheduled', label: 'Scheduled', icon: <CalendarClock className="size-4" aria-hidden /> }]}
                       />
                       {v.pickupMode === 'immediate' && v.urgency !== 'scheduled' ? (
-                        <p className="mt-4 rounded-xl bg-ok-bg px-4 py-3 text-sm font-medium text-ok">A rider heads to the pickup as soon as you confirm (demo dispatch).</p>
+                        <p className="mt-4 rounded-xl bg-ok-bg px-4 py-3 text-sm font-medium text-ok">Our team assigns a rider as soon as you confirm — you'll see updates here and in your notifications.</p>
                       ) : (
                         <div className="mt-4 grid gap-4 sm:grid-cols-2">
                           <Input label="Pickup date" type="date" required min={todayISO()} max={addDays(todayISO(), 30)} {...field('date')} />
@@ -648,7 +648,7 @@ export default function DeliveryBookingPage() {
                           <Checkbox name="terms" checked={v.terms} onChange={(c) => set('terms', c)} label="I agree to the delivery terms" description="I confirm the package contains no prohibited, illegal or dangerous items. Fares are estimates until confirmed at checkout." />
                           {errors.terms && <p role="alert" className="mt-2 text-[13px] font-medium text-crit">{errors.terms}</p>}
                         </div>
-                        <DemoNotice compact />
+                        <InfoNote compact />
                       </div>
                     </div>
                   </div>
@@ -685,7 +685,7 @@ export default function DeliveryBookingPage() {
                   </div>
                 </div>
                 <FareBreakdown fare={fare} />
-                {current !== 'review' && <DemoNotice compact />}
+                {current !== 'review' && <InfoNote compact />}
               </div>
             </aside>
           </div>
@@ -699,7 +699,7 @@ export default function DeliveryBookingPage() {
             {wiz.isLast ? 'Confirm' : 'Continue'}
           </Button>
         }
-        sheetExtra={isMarket ? <p className="rounded-xl bg-go-50 px-4 py-3 text-[13px] text-go-800">Cost of goods is not included in this estimate — purchases and payment to sellers may require separate arrangements.</p> : <DemoNotice compact />}
+        sheetExtra={isMarket ? <p className="rounded-xl bg-go-50 px-4 py-3 text-[13px] text-go-800">Cost of goods is not included in this estimate — purchases and payment to sellers may require separate arrangements.</p> : <InfoNote compact />}
       />
     </>
   );

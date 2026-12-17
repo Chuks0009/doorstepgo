@@ -6,7 +6,7 @@ import { naira } from '@/utils';
 import { GlowOrbs } from './Motifs';
 
 /**
- * Bento of safety & trust features rendered as small product-UI demos.
+ * Bento of safety & trust features rendered as small product-UI previews.
  * All examples are SAMPLE interface previews — no real verification claims.
  */
 export function TrustShowcase({ title = 'Safety & trust, designed in', subtitle }: { title?: string; subtitle?: string }) {
@@ -18,7 +18,7 @@ export function TrustShowcase({ title = 'Safety & trust, designed in', subtitle 
           dark
           eyebrow="Safety & trust"
           title={title}
-          subtitle={subtitle ?? 'Every booking carries the details you need to ride and send with confidence. The previews below are sample interface screens from this demonstration build.'}
+          subtitle={subtitle ?? 'Every booking carries the details you need to ride and send with confidence. The previews below show what you see in the app.'}
         />
 
         <div className="mt-12 grid gap-4 md:grid-cols-6 lg:grid-rows-[auto_auto]">

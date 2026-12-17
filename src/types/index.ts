@@ -1,5 +1,5 @@
 /* =====================================================================
-   Domain types — shared between UI, mock services and (later) real APIs.
+   Domain types — shared between UI, services and the backend payloads.
    ===================================================================== */
 
 export type ID = string;
@@ -63,7 +63,7 @@ export type BookingStatus =
   | 'cancellation_requested'
   | 'modification_requested';
 
-export type PaymentStatus = 'unpaid' | 'pending' | 'paid_demo' | 'refunded_demo' | 'failed';
+export type PaymentStatus = 'unpaid' | 'pending' | 'paid' | 'refunded' | 'failed';
 
 export interface FareLine { label: string; amount: number; hint?: string }
 
@@ -87,13 +87,20 @@ export interface Driver {
   trips: number;
   vehicle: string;
   plate: string;
-  avatar: string;
-  verifiedDemo: boolean; // interface demo only — no real verification yet
+  avatar?: string;
+  kind?: RideKind | 'delivery';
+  areaId?: ID;
+  status?: DriverStatus;
+  active?: boolean;
+  createdAt?: ISODateTime;
 }
+
+export type DriverStatus = 'available' | 'on_trip' | 'offline';
 
 export interface RideBooking {
   id: ID;
   reference: string;
+  userId?: ID;
   kind: RideKind;
   tierId: ID;
   pickup: LocationPoint;
@@ -109,6 +116,8 @@ export interface RideBooking {
   shuttleType?: string;
   instructions?: string;
   recurring?: { frequency: 'daily' | 'weekdays' | 'weekly'; until?: ISODate };
+  /** Contact snapshot of the customer who booked. */
+  customer?: Contact;
   fare: FareEstimate;
   status: BookingStatus;
   paymentStatus: PaymentStatus;
@@ -148,6 +157,7 @@ export interface MarketPickupDetails {
 export interface DeliveryBooking {
   id: ID;
   reference: string;
+  userId?: ID;
   categoryId: ID;
   sender: Contact;
   recipient: Contact;
@@ -187,6 +197,7 @@ export type QuoteStatus = 'new' | 'reviewing' | 'quoted' | 'accepted' | 'decline
 export interface QuoteRequest {
   id: ID;
   reference: string;
+  userId?: ID;
   fullName: string;
   email: string;
   phone: string;
@@ -205,6 +216,8 @@ export interface QuoteRequest {
   description: string;
   status: QuoteStatus;
   quotedAmount?: number;
+  /** The priced quotation staff prepared for this request. */
+  quoteDraft?: { lines: { label: string; amount: number }[]; notes: string; vat: boolean; validDays: number; preparedAt: string };
   createdAt: ISODateTime;
 }
 
@@ -217,6 +230,7 @@ export interface User {
   email: string;
   phone: string;
   role: Role;
+  username?: string;
   avatar?: string;
   memberSince: ISODate;
   loyaltyPoints: number;
@@ -275,7 +289,7 @@ export interface PaymentRecord {
   status: PaymentStatus;
   createdAt: ISODateTime;
   description: string;
-  demo: true;
+  userId?: ID;
 }
 
 export interface PromoCode { code: string; description: string; type: 'percent' | 'flat'; value: number; maxDiscount?: number; minSpend?: number; active: boolean }
@@ -309,6 +323,9 @@ export interface Merchant {
   monthlyVolume: string;
   status: 'lead' | 'onboarding' | 'active' | 'paused';
   createdAt: ISODateTime;
+  reference?: string;
+  /** Onboarding checklist items staff have ticked off. */
+  checklist?: string[];
 }
 
 /* ---------- Generic ---------- */
@@ -316,3 +333,52 @@ export interface NavLink { label: string; to: string; description?: string; icon
 export interface Result<T> { ok: true; data: T }
 export interface Failure { ok: false; error: string }
 export type ServiceResult<T> = Result<T> | Failure;
+
+/* ---------- Marketplace ---------- */
+export type MarketOrderStatus = 'placed' | 'confirmed' | 'paid' | 'packing' | 'out_for_delivery' | 'delivered' | 'cancelled';
+
+export interface MarketProduct {
+  id: ID;
+  name: string;
+  category: string;
+  unit: string;
+  price: number;
+  emoji: string;
+  tag?: string;
+}
+
+export interface MarketOrderItem {
+  productId?: ID;
+  name: string;
+  unit: string;
+  /** Unit price; 0 for custom shopping-list items priced by the team on confirmation. */
+  price: number;
+  qty: number;
+  emoji: string;
+  custom?: boolean;
+}
+
+export interface MarketOrderEvent {
+  status: MarketOrderStatus;
+  at: ISODate;
+  note?: string;
+}
+
+export interface MarketOrder {
+  id: ID;
+  reference: string;
+  userId?: ID;
+  items: MarketOrderItem[];
+  subtotal: number;
+  deliveryFee: number;
+  /** Price the team adds for custom items once they have shopped for them. */
+  adjustment: number;
+  total: number;
+  customer: { name: string; phone: string; email?: string; areaId: string; address: string; landmark?: string };
+  deliveryWindow: string;
+  notes?: string;
+  paid: boolean;
+  status: MarketOrderStatus;
+  history: MarketOrderEvent[];
+  createdAt: ISODate;
+}

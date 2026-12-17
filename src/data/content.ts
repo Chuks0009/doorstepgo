@@ -26,7 +26,7 @@ export const faqs: FaqItem[] = [
   { id: 'f4', category: 'Delivery', question: 'How do I schedule a delivery?', answer: 'Open Schedule a Delivery, choose a category, add sender and recipient details, pickup and drop-off locations, package size and weight, then pick Immediate or Scheduled pickup and Standard or Express speed. Your recipient receives a 4-digit delivery code.' },
   { id: 'f5', category: 'Delivery', question: 'How does market pickup work?', answer: 'Tell us the market name, seller details, stall location and what to collect. Choose whether the goods are already paid for, the rider should collect from a seller, the rider should buy listed items, or you need general assistance. Payment to sellers for goods is arranged separately from your delivery fee — riders never pay sellers on your behalf without a confirmed arrangement.' },
   { id: 'f6', category: 'Delivery', question: 'How do I track a delivery?', answer: 'Use Track a Delivery with your reference (e.g. DSG-DL-XXXX-XXXX). You will see each stage — booking received, rider assigned, heading to pickup, collected, in transit, approaching and delivered — on a timeline with a map view.' },
-  { id: 'f7', category: 'Payments', question: 'What payment methods are available?', answer: 'We are designed to accept debit and credit cards, bank transfer, USSD, mobile money, a DoorstepGo wallet and cash on completion. In this demonstration build, payments are simulated and no money is charged.' },
+  { id: 'f7', category: 'Payments', question: 'What payment methods are available?', answer: 'You pay on arrival or on delivery — cash, bank transfer, mobile money or card via POS. Our team records your payment and your receipt updates instantly. Online checkout is coming soon.' },
   { id: 'f8', category: 'Cancellations & refunds', question: 'What is the cancellation policy?', answer: 'You can cancel free of charge within 5 minutes of booking, or any time before a rider is assigned. After a rider is on the way, a small late-cancellation fee may apply. Scheduled bookings can be cancelled free up to 1 hour before pickup.' },
   { id: 'f9', category: 'Cancellations & refunds', question: 'How do refunds work?', answer: 'Eligible refunds go back to the original payment method, usually within 3–7 working days depending on your bank. Wallet refunds are instant. You will receive a notification and a refund reference.' },
   { id: 'f10', category: 'Partners', question: 'How do I become a rider or driver?', answer: 'Register your interest through Become a Partner on the About page. You will need a valid licence, vehicle papers and a guarantor. Partner onboarding (including document checks) will be introduced in a later release.' },
@@ -60,12 +60,12 @@ export const values = [
   { title: 'Efficiency', body: 'Smart dispatch and routing so riders earn more and customers wait less.', icon: 'Gauge' },
 ];
 
-/** Illustrative platform statistics for the demo — not real business figures. */
+/** Service facts shown in the stats bands — keep these true as the service grows. */
 export const stats = [
-  { value: 18000, suffix: '+', label: 'Trips & deliveries (demo)', decimals: 0 },
-  { value: 10, suffix: '', label: 'Awka areas covered', decimals: 0 },
-  { value: 350, suffix: '+', label: 'Partner riders (demo)', decimals: 0 },
-  { value: 4.8, suffix: '★', label: 'Average rating (demo)', decimals: 1 },
+  { value: 4, suffix: '', label: 'Ways to ride & send', decimals: 0 },
+  { value: 10, suffix: '', label: 'Awka & Ifite areas covered', decimals: 0 },
+  { value: 4, suffix: '-digit', label: 'Code on every delivery', decimals: 0 },
+  { value: 0, suffix: '', label: 'Naira to create an account', decimals: 0 },
 ];
 
 export const howItWorks = [

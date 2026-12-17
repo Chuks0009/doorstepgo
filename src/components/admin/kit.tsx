@@ -1,21 +1,23 @@
 /* Admin console UI kit — dense, Linear/Stripe-style building blocks. */
 import { useId, useRef, useState, type ReactNode, type SelectHTMLAttributes } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronDown, FlaskConical, Search, TrendingDown, TrendingUp, X } from 'lucide-react';
+import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronDown, Search, TrendingDown, TrendingUp, X } from 'lucide-react';
 import { cn } from '@/utils';
 import { useDismiss } from '@/hooks';
 import { Sparkline } from './charts';
+import { useSyncState } from '@/services/live';
 
-/* ---------- Demo indicator ---------- */
-export function DemoPill({ className }: { className?: string }) {
+/* ---------- Live indicator ---------- */
+export function LivePill({ className }: { className?: string }) {
+  const state = useSyncState();
+  const live = state === 'ready';
   return (
-    <span role="note" className={cn('inline-flex items-center gap-1.5 rounded-full border border-dashed border-brand-300 bg-brand-50 px-2.5 py-1 text-[11px] font-semibold text-brand-700', className)}>
+    <span role="status" className={cn('inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold', live ? 'border-ok/30 bg-ok-bg text-ok' : 'border-line-strong bg-surface-2 text-muted', className)}>
       <span className="relative flex size-1.5">
-        <span className="absolute inset-0 animate-ping rounded-full bg-brand-500 opacity-60 motion-reduce:hidden" />
-        <span className="relative size-1.5 rounded-full bg-brand-500" />
+        {live && <span className="absolute inset-0 animate-ping rounded-full bg-ok opacity-60 motion-reduce:hidden" />}
+        <span className={cn('relative size-1.5 rounded-full', live ? 'bg-ok' : 'bg-muted')} />
       </span>
-      <FlaskConical className="size-3" aria-hidden />
-      Demo console — simulated data
+      {live ? 'Live' : state === 'error' ? 'Offline' : 'Connecting…'}
     </span>
   );
 }
@@ -28,9 +30,9 @@ export function AdminHeader({ eyebrow, title, description, actions, children }: 
         <div className="min-w-0">
           <div className="flex flex-wrap items-center gap-2">
             {eyebrow && <span className="text-[11px] font-bold tracking-[0.14em] text-brand-700 uppercase">{eyebrow}</span>}
-            <DemoPill />
+            <LivePill />
           </div>
-          <h1 className="mt-2 font-display text-2xl font-bold tracking-tight text-ink-900 sm:text-[28px]">{title}</h1>
+          <h1 className="font-headline mt-2 text-2xl text-ink-900 sm:text-[28px]">{title}</h1>
           {description && <p className="mt-1 max-w-2xl text-sm text-text-2">{description}</p>}
         </div>
         {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}

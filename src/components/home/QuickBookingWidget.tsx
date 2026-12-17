@@ -154,7 +154,7 @@ export function QuickBookingWidget({ className }: { className?: string }) {
           </AnimatePresence>
         </div>
         <p className="flex items-center gap-1.5 text-[12px] font-medium text-muted">
-          <Info className="size-3.5" aria-hidden /> Estimates are illustrative · confirm on the next step
+          <Info className="size-3.5" aria-hidden /> Estimate only · confirm on the next step
         </p>
       </div>
 

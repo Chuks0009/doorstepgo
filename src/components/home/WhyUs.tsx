@@ -13,7 +13,7 @@ export function WhyUs() {
         <div className="lg:sticky lg:top-28 lg:self-start">
           <Reveal><span className="eyebrow">Why customers choose us</span></Reveal>
           <Reveal delay={0.05}>
-            <h2 id="why-title" className="mt-5 text-3xl leading-[1.1] font-bold text-balance text-ink-900 sm:text-4xl lg:text-[2.75rem]">
+            <h2 id="why-title" className="font-headline mt-5 text-3xl leading-[1.1] text-balance text-ink-900 sm:text-4xl lg:text-[2.75rem]">
               Less waiting. Less haggling. <span className="text-gradient-brand">More moving.</span>
             </h2>
           </Reveal>

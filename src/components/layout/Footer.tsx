@@ -26,7 +26,7 @@ export function Footer() {
         <div className="grid items-center gap-8 rounded-[2rem] border border-white/10 bg-white/[0.04] p-6 backdrop-blur-sm sm:p-10 lg:grid-cols-[1.2fr_1fr]">
           <div>
             <p className="eyebrow-dark">Stay in the loop</p>
-            <h2 className="mt-4 text-2xl font-bold sm:text-3xl">New areas, student promos & delivery tips — <span className="text-gradient-go">monthly, no spam.</span></h2>
+            <h2 className="font-headline mt-4 text-2xl sm:text-3xl">New areas, student promos & delivery tips — <span className="text-gradient-go">monthly, no spam.</span></h2>
           </div>
           <div>
             <NewsletterForm />

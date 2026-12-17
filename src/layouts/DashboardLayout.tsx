@@ -8,6 +8,7 @@ export default function DashboardLayout() {
     { to: '/dashboard', label: 'Overview', icon: 'LayoutGrid', end: true },
     { to: '/dashboard/bookings', label: 'My bookings', icon: 'Bike' },
     { to: '/dashboard/deliveries', label: 'My deliveries', icon: 'Package' },
+    { to: '/dashboard/market-orders', label: 'Market orders', icon: 'ShoppingBasket' },
     { to: '/dashboard/payments', label: 'Payments', icon: 'CreditCard' },
     { to: '/dashboard/notifications', label: 'Notifications', icon: 'Bell', badge: unread },
     { to: '/dashboard/addresses', label: 'Saved places', icon: 'MapPin' },

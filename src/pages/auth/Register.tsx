@@ -1,8 +1,8 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowRight, AtSign, Check, CircleAlert, Gift, Phone, Sparkles, User } from 'lucide-react';
-import { AuthShell, OrDivider, PasswordField, safeNext } from '@/components/support/AuthShell';
+import { ArrowRight, AtSign, Check, CircleAlert, Gift, MailCheck, Phone, Sparkles, User } from 'lucide-react';
+import { AuthShell, PasswordField, safeNext } from '@/components/support/AuthShell';
 import { Button, Checkbox, Input } from '@/components/ui';
 import { authService } from '@/services/api';
 import { useToast } from '@/context/ToastContext';
@@ -47,7 +47,8 @@ export default function RegisterPage() {
   const next = safeNext(params.get('next'));
   const [initial] = useState(() => ({ name: '', email: '', phone: '', password: '', confirm: '', terms: false, referral: (params.get('ref') ?? '').toUpperCase() }));
   const f = useForm(initial, schema);
-  const [busy, setBusy] = useState<'form' | 'demo' | null>(null);
+  const [busy, setBusy] = useState<'form' | null>(null);
+  const [confirmEmail, setConfirmEmail] = useState<string>();
   const [error, setError] = useState<string>();
   const s = useMemo(() => strength(f.values.password), [f.values.password]);
 
@@ -56,32 +57,38 @@ export default function RegisterPage() {
     setError(undefined);
     if (!f.check()) return;
     setBusy('form');
-    const res = await authService.register({ name: f.values.name.trim().replace(/\s+/g, ' '), email: f.values.email.trim(), phone: f.values.phone.trim(), password: f.values.password });
+    const res = await authService.register({ name: f.values.name.trim().replace(/\s+/g, ' '), email: f.values.email.trim(), phone: f.values.phone.trim(), password: f.values.password, referral: f.values.referral });
     setBusy(null);
     if (!res.ok) {
       setError(res.error);
       return;
     }
-    toast({
-      title: `Welcome to DoorstepGo, ${res.data.name.split(' ')[0]}!`,
-      body: `500 welcome points added${f.values.referral.trim() ? ` · referral ${f.values.referral.trim().toUpperCase()} noted (demo)` : ''}.`,
-    });
+    if ('needsConfirmation' in res.data) {
+      setConfirmEmail(f.values.email.trim());
+      return;
+    }
+    toast({ title: `Welcome to DoorstepGo, ${res.data.name.split(' ')[0]}!`, body: 'Your account is ready.' });
     navigate(next, { replace: true });
   };
 
-  const demo = async () => {
-    setBusy('demo');
-    const u = await authService.loginDemo('customer');
-    setBusy(null);
-    toast({ title: `Signed in as ${u.name}`, body: 'Exploring with the demo customer account.' });
-    navigate(next, { replace: true });
-  };
+  if (confirmEmail) {
+    return (
+      <AuthShell switchPrompt="Already confirmed?" switchTo="/login" switchLabel="Sign in">
+        <div role="status" className="text-center lg:text-left">
+          <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-ok-bg text-ok lg:mx-0"><MailCheck className="size-7" aria-hidden /></span>
+          <h1 className="font-headline mt-6 text-3xl text-ink-900">Check your email</h1>
+          <p className="mt-3 text-text-2">We sent a confirmation link to <span className="font-semibold text-ink-900">{confirmEmail}</span>. Open it to activate your account, then sign in.</p>
+          <Button className="mt-8" variant="ink" onClick={() => navigate('/login')} iconRight={<ArrowRight className="size-4" />}>Go to sign in</Button>
+        </div>
+      </AuthShell>
+    );
+  }
 
   return (
     <AuthShell switchPrompt="Already have an account?" switchTo={`/login${params.get('next') ? `?next=${encodeURIComponent(next)}` : ''}`} switchLabel="Sign in">
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}>
-        <span className="eyebrow"><Gift className="size-3.5" aria-hidden /> 500 welcome points</span>
-        <h1 className="mt-4 text-3xl font-extrabold text-ink-900 sm:text-4xl">Create your account</h1>
+        <span className="eyebrow"><Sparkles className="size-3.5" aria-hidden /> Free to join</span>
+        <h1 className="font-headline mt-4 text-3xl text-ink-900 sm:text-4xl">Create your account</h1>
         <p className="mt-2 text-text-2">Book rides, schedule deliveries and track everything — in under a minute.</p>
 
         <AnimatePresence>
@@ -153,9 +160,6 @@ export default function RegisterPage() {
 
           <Button type="submit" block size="lg" loading={busy === 'form'} iconRight={<ArrowRight className="size-4" />}>Create account</Button>
         </form>
-
-        <div className="my-7"><OrDivider /></div>
-        <Button block variant="outline" size="lg" loading={busy === 'demo'} onClick={demo} iconLeft={<Sparkles className="size-4 text-go-500" />}>Explore with the demo account</Button>
 
         <p className="mt-6 text-center text-sm text-text-2 lg:hidden">
           Already have an account? <Link to="/login" className="font-semibold text-brand-700 hover:underline">Sign in</Link>

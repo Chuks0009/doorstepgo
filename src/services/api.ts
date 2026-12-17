@@ -1,195 +1,277 @@
 /* =====================================================================
-   MOCK API LAYER
+   API LAYER — Lovable Cloud (Supabase)
    ---------------------------------------------------------------------
-   Every function here mirrors a future backend endpoint and returns a
-   Promise, so swapping to real HTTP calls (fetch/axios to your API) is a
-   drop-in change. Data persists only in this browser (localStorage).
-   Nothing here dispatches real drivers, charges money or sends messages.
+   Reads come from the live collections (services/live.ts), which are
+   loaded per user and kept current by realtime events. Writes go to the
+   database; the local copy is updated straight away and then confirmed
+   by the realtime echo. Status notifications are written by database
+   triggers, so every device sees them at the same time.
    ===================================================================== */
 import type {
-  AppNotification, BookingStatus, DeliveryBooking, DeliveryStage, Merchant, NotificationType, PaymentMethodKind,
-  PaymentRecord, QuoteRequest, RideBooking, SavedAddress, ServiceResult, User,
+  AppNotification, BookingStatus, DeliveryBooking, DeliveryStage, Driver, Merchant, PaymentMethodKind,
+  PaymentRecord, QuoteRequest, Role, RideBooking, SavedAddress, ServiceResult, User,
 } from '@/types';
 import { KEYS, storage } from './storage';
-import { demoDrivers, demoUser, deliveryStages, deliveryTimeline, seedBookings, seedDeliveries, seedMerchants, seedNotifications, seedPayments, seedQuotes } from '@/data/seed';
-import { deliveryCode, makeReference, sleep, uid } from '@/utils';
-import { pricing } from '@/config/pricing';
+import { fromDataRow, fromDriver, fromProfile, removeLocal, upsertLocal } from './live';
+import { friendlyError, supabase } from './supabase';
+import { deliveryStages } from '@/config/stages';
+import { deliveryCode, makeReference, uid } from '@/utils';
 
-const LATENCY = 450;
 const now = () => new Date().toISOString();
-
-/* ---------- Seeding ---------- */
-let seeded = false;
-export function ensureSeed() {
-  if (seeded) return;
-  seeded = true;
-  storage.seed(KEYS.bookings, seedBookings());
-  storage.seed(KEYS.deliveries, seedDeliveries());
-  storage.seed(KEYS.notifications, seedNotifications());
-  storage.seed(KEYS.payments, seedPayments());
-  storage.seed(KEYS.quotes, seedQuotes());
-  storage.seed(KEYS.merchants, seedMerchants());
-  storage.seed(KEYS.users, [{ ...demoUser, password: 'demo1234' }]);
-}
-
-const list = <T,>(key: string) => {
-  ensureSeed();
-  return storage.get<T[]>(key, []);
+const list = <T,>(key: string) => storage.get<T[]>(key, []);
+const byIdOrRef = <T extends { id: string; reference: string }>(key: string, idOrRef: string) => {
+  const q = idOrRef.trim().toLowerCase();
+  return list<T>(key).find((x) => x.id === idOrRef || x.reference.toLowerCase() === q);
 };
 
-/* ---------- Notifications (channel-agnostic) ---------- */
-export interface NotificationDispatcher {
-  send(n: Omit<AppNotification, 'id' | 'createdAt' | 'read'>): Promise<AppNotification>;
+/* ---------- Write error reporting ---------- */
+export const WRITE_ERROR_EVENT = 'dsg:write-error';
+function reportWriteError(err: unknown) {
+  console.error('[DoorstepGo] write failed', err);
+  window.dispatchEvent(new CustomEvent(WRITE_ERROR_EVENT, { detail: friendlyError(err, 'Your change could not be saved.') }));
 }
 
-/** In-app only. Real email/SMS/push/WhatsApp adapters plug in here later. */
-export const notificationService: NotificationDispatcher & {
-  list(): AppNotification[];
-  markRead(id: string): void;
-  markAllRead(): void;
-  remove(id: string): void;
-  clear(): void;
-} = {
-  async send(n) {
-    const item: AppNotification = { ...n, id: uid(), createdAt: now(), read: false };
-    storage.update<AppNotification[]>(KEYS.notifications, [], (prev) => [item, ...prev]);
-    return item;
-  },
+/** Split a domain object into the row shape used by data-backed tables. */
+function toRow<T extends { id: string; reference: string; userId?: string; status?: string; createdAt?: string }>(obj: T, extra: Record<string, unknown> = {}) {
+  const { id, reference, userId, createdAt, ...data } = obj;
+  void createdAt;
+  return { id, reference, user_id: userId ?? null, status: obj.status, data, ...extra };
+}
+
+/** Optimistically apply a patch to a cached record and persist it. */
+function patchRecord<T extends { id: string; reference: string; userId?: string; status?: string }>(
+  key: string, table: string, id: string, patch: Partial<T>, columns: (next: T) => Record<string, unknown> = () => ({}),
+): T | undefined {
+  const prev = list<T>(key).find((x) => x.id === id);
+  if (!prev) return undefined;
+  const next = { ...prev, ...patch } as T;
+  upsertLocal(key, next);
+  const row = toRow(next, columns(next));
+  void supabase
+    .from(table)
+    .update({ status: row.status, data: row.data, ...columns(next) })
+    .eq('id', id)
+    .then(({ error }) => {
+      if (error) {
+        upsertLocal(key, prev);
+        reportWriteError(error);
+      }
+    });
+  return next;
+}
+
+/* ---------- Current user ---------- */
+const currentUser = () => storage.get<User | null>(KEYS.profile, null);
+const isStaffRole = (r?: Role) => r === 'admin' || r === 'dispatcher';
+
+/* ---------- Notifications ---------- */
+export const notificationService = {
   list: () => list<AppNotification>(KEYS.notifications),
-  markRead: (id) => storage.update<AppNotification[]>(KEYS.notifications, [], (p) => p.map((x) => (x.id === id ? { ...x, read: true } : x))),
-  markAllRead: () => storage.update<AppNotification[]>(KEYS.notifications, [], (p) => p.map((x) => ({ ...x, read: true }))),
-  remove: (id) => storage.update<AppNotification[]>(KEYS.notifications, [], (p) => p.filter((x) => x.id !== id)),
-  clear: () => storage.set(KEYS.notifications, []),
+  markRead(id: string) {
+    const n = list<AppNotification>(KEYS.notifications).find((x) => x.id === id);
+    if (!n || n.read) return;
+    upsertLocal(KEYS.notifications, { ...n, read: true });
+    void supabase.from('notifications').update({ read: true }).eq('id', id).then(({ error }) => error && reportWriteError(error));
+  },
+  markAllRead() {
+    const unread = list<AppNotification>(KEYS.notifications).filter((x) => !x.read);
+    if (!unread.length) return;
+    storage.setMemory(KEYS.notifications, list<AppNotification>(KEYS.notifications).map((x) => ({ ...x, read: true })));
+    void supabase.from('notifications').update({ read: true }).in('id', unread.map((x) => x.id)).then(({ error }) => error && reportWriteError(error));
+  },
+  remove(id: string) {
+    removeLocal(KEYS.notifications, id);
+    void supabase.from('notifications').delete().eq('id', id).then(({ error }) => error && reportWriteError(error));
+  },
+  clear() {
+    const ids = list<AppNotification>(KEYS.notifications).map((x) => x.id);
+    storage.setMemory(KEYS.notifications, []);
+    if (ids.length) void supabase.from('notifications').delete().in('id', ids).then(({ error }) => error && reportWriteError(error));
+  },
+  /** Staff: send an in-app message to a customer. */
+  async send(userId: string, n: Pick<AppNotification, 'type' | 'title' | 'body'> & { link?: string; reference?: string }) {
+    const { error } = await supabase.from('notifications').insert({ user_id: userId, ...n });
+    if (error) reportWriteError(error);
+  },
 };
 
-const notify = (type: NotificationType, title: string, body: string, extra: Partial<AppNotification> = {}) =>
-  notificationService.send({ type, title, body, channels: ['in_app'], ...extra });
+/** Public lookup by reference (works for guests; delivery codes are never exposed). */
+async function trackReference<T>(kind: 'booking' | 'delivery' | 'market', ref: string): Promise<T | undefined> {
+  const { data, error } = await supabase.rpc('track_reference', { p_kind: kind, p_reference: ref.trim() });
+  if (error) throw new Error(friendlyError(error));
+  return (data ?? undefined) as T | undefined;
+}
 
 /* ---------- Rides ---------- */
+const RIDE_STEPS: { status: BookingStatus; label: string }[] = [
+  { status: 'pending', label: 'Booking received' },
+  { status: 'driver_assigned', label: 'Driver assigned' },
+  { status: 'driver_arriving', label: 'Driver arriving' },
+  { status: 'in_progress', label: 'Trip started' },
+  { status: 'completed', label: 'Trip completed' },
+];
+
+const rideColumns = (b: RideBooking) => ({ payment_status: b.paymentStatus });
+
 export const bookingService = {
   list: () => list<RideBooking>(KEYS.bookings),
-  get: (idOrRef: string) => list<RideBooking>(KEYS.bookings).find((b) => b.id === idOrRef || b.reference.toLowerCase() === idOrRef.toLowerCase()),
+  get: (idOrRef: string) => byIdOrRef<RideBooking>(KEYS.bookings, idOrRef),
+  /** Cached record if this account can see it, otherwise a public lookup by reference. */
+  async lookup(ref: string): Promise<RideBooking | undefined> {
+    return bookingService.get(ref) ?? trackReference<RideBooking>('booking', ref);
+  },
 
-  async create(input: Omit<RideBooking, 'id' | 'reference' | 'status' | 'paymentStatus' | 'createdAt' | 'timeline'>): Promise<RideBooking> {
-    await sleep(LATENCY);
+  async create(input: Omit<RideBooking, 'id' | 'reference' | 'status' | 'paymentStatus' | 'createdAt' | 'timeline' | 'customer'>): Promise<RideBooking> {
+    const user = currentUser();
+    if (!user) throw new Error('Please sign in to confirm your ride.');
     const booking: RideBooking = {
       ...input,
+      customer: { name: user.name, phone: user.phone, email: user.email || undefined },
       id: uid(),
       reference: makeReference('RD'),
+      userId: user?.id,
       status: 'pending',
       paymentStatus: 'unpaid',
       createdAt: now(),
-      timeline: [
-        { key: 'r0', label: 'Booking received', done: true, at: now() },
-        { key: 'r1', label: 'Driver assigned', done: false },
-        { key: 'r2', label: 'Driver arriving', done: false },
-        { key: 'r3', label: 'Trip started', done: false },
-        { key: 'r4', label: 'Trip completed', done: false },
-      ],
+      timeline: RIDE_STEPS.map((s, i) => ({ key: `r${i}`, label: s.label, done: i === 0, at: i === 0 ? now() : undefined })),
     };
-    storage.update<RideBooking[]>(KEYS.bookings, [], (p) => [booking, ...p]);
-    void notify('booking_confirmed', 'Booking received', `Your booking ${booking.reference} has been received (demo).`, { reference: booking.reference, link: `/dashboard/bookings/${booking.id}` });
+    const { error } = await supabase.from('bookings').insert(toRow(booking, rideColumns(booking)));
+    if (error) throw new Error(friendlyError(error, 'We could not save your booking. Please try again.'));
+    if (user) upsertLocal(KEYS.bookings, booking);
+    storage.set(KEYS.draft(`created:${booking.reference}`), booking);
     return booking;
   },
 
-  update(id: string, patch: Partial<RideBooking>) {
-    let out: RideBooking | undefined;
-    storage.update<RideBooking[]>(KEYS.bookings, [], (p) => p.map((b) => (b.id === id ? (out = { ...b, ...patch }) : b)));
-    return out;
-  },
+  update: (id: string, patch: Partial<RideBooking>) => patchRecord<RideBooking>(KEYS.bookings, 'bookings', id, patch, rideColumns),
 
-  canCancel: (b: RideBooking) => ['pending', 'confirmed', 'driver_assigned'].includes(b.status),
+  canCancel: (b: RideBooking) => ['pending', 'confirmed', 'driver_assigned', 'modification_requested'].includes(b.status),
   canModify: (b: RideBooking) => ['pending', 'confirmed'].includes(b.status),
 
   async requestCancellation(id: string, reason: string): Promise<ServiceResult<RideBooking>> {
-    await sleep(LATENCY);
     const b = bookingService.get(id);
     if (!b || !bookingService.canCancel(b)) return { ok: false, error: 'This booking can no longer be cancelled online.' };
-    const freeWindow = (Date.now() - new Date(b.createdAt).getTime()) / 60000 <= pricing.cancellation.freeWindowMinutes || b.status !== 'driver_assigned';
-    const next = bookingService.update(id, { status: 'cancelled', paymentStatus: b.paymentStatus === 'paid_demo' ? 'refunded_demo' : b.paymentStatus, instructions: `${b.instructions ?? ''}\n[Cancelled: ${reason}]`.trim() })!;
-    void notify('booking_cancelled', 'Booking cancelled', `${b.reference} was cancelled${freeWindow ? ' free of charge' : ''}. ${b.paymentStatus === 'paid_demo' ? 'A simulated refund has been issued.' : ''}`, { reference: b.reference });
+    // Before a driver is on the way the customer can cancel outright; after that the team confirms.
+    const status: BookingStatus = b.status === 'driver_assigned' ? 'cancellation_requested' : 'cancelled';
+    const instructions = `${b.instructions ?? ''}\n[Cancellation: ${reason}]`.trim();
+    const { error } = await supabase.from('bookings').update({ status, data: toRow({ ...b, status, instructions }).data }).eq('id', b.id);
+    if (error) return { ok: false, error: friendlyError(error) };
+    const next = { ...b, status, instructions };
+    upsertLocal(KEYS.bookings, next);
     return { ok: true, data: next };
   },
 
   async requestModification(id: string, changes: { date?: string; time?: string; passengers?: number; note?: string }): Promise<ServiceResult<RideBooking>> {
-    await sleep(LATENCY);
     const b = bookingService.get(id);
     if (!b || !bookingService.canModify(b)) return { ok: false, error: 'This booking can no longer be modified online.' };
-    const next = bookingService.update(id, { ...changes, status: 'modification_requested' })!;
-    void notify('system', 'Modification requested', `We received your change request for ${b.reference}. You will be notified when it is confirmed.`, { reference: b.reference });
+    const { note, ...rest } = changes;
+    const next: RideBooking = { ...b, ...rest, status: 'modification_requested', instructions: note ? `${b.instructions ?? ''}\n[Change request: ${note}]`.trim() : b.instructions };
+    const { error } = await supabase.from('bookings').update({ status: next.status, data: toRow(next).data }).eq('id', b.id);
+    if (error) return { ok: false, error: friendlyError(error) };
+    upsertLocal(KEYS.bookings, next);
     return { ok: true, data: next };
   },
 
-  setStatus(id: string, status: BookingStatus) {
+  /** Staff: assign (or change) the driver for a trip. */
+  assignDriver(id: string, driver: Driver) {
     const b = bookingService.get(id);
-    if (!b || b.status === 'cancelled') return; // never progress a cancelled trip
-    const order: BookingStatus[] = ['pending', 'driver_assigned', 'driver_arriving', 'in_progress', 'completed'];
-    const idx = order.indexOf(status);
-    const timeline = b.timeline.map((t, i) => (i <= idx ? { ...t, done: true, at: t.at ?? now() } : t));
-    const driver = idx >= 1 ? b.driver ?? demoDrivers[Math.floor(Math.random() * demoDrivers.length)] : b.driver;
-    bookingService.update(id, { status, timeline, driver });
+    if (!b) return;
+    const idx = RIDE_STEPS.findIndex((s) => s.status === b.status);
+    if (idx < 1) return bookingService.setStatus(id, 'driver_assigned', driver);
+    return bookingService.update(id, { driver });
+  },
+
+  /** Staff: move a trip forward. Cancelled trips never progress. */
+  setStatus(id: string, status: BookingStatus, driver?: Driver) {
+    const b = bookingService.get(id);
+    if (!b || b.status === 'cancelled') return;
+    const idx = RIDE_STEPS.findIndex((s) => s.status === status);
+    const timeline = idx === -1 ? b.timeline : b.timeline.map((t, i) => (i <= idx ? { ...t, done: true, at: t.at ?? now() } : t));
+    return bookingService.update(id, { status, timeline, driver: driver ?? b.driver });
   },
 };
 
 /* ---------- Deliveries ---------- */
+export const deliveryTimeline = () => deliveryStages.map((s, i) => ({ key: s.key, label: s.label, done: i === 0, at: i === 0 ? now() : undefined }));
+const deliveryColumns = (d: DeliveryBooking) => ({ payment_status: d.paymentStatus, stage: d.stage, delivery_code: d.deliveryCode });
+
 export const deliveryService = {
   list: () => list<DeliveryBooking>(KEYS.deliveries),
-  get: (idOrRef: string) => list<DeliveryBooking>(KEYS.deliveries).find((d) => d.id === idOrRef || d.reference.toLowerCase() === idOrRef.toLowerCase()),
+  get: (idOrRef: string) => byIdOrRef<DeliveryBooking>(KEYS.deliveries, idOrRef),
+  async lookup(ref: string): Promise<DeliveryBooking | undefined> {
+    return deliveryService.get(ref) ?? trackReference<DeliveryBooking>('delivery', ref);
+  },
 
   async create(input: Omit<DeliveryBooking, 'id' | 'reference' | 'status' | 'paymentStatus' | 'createdAt' | 'timeline' | 'stage' | 'deliveryCode'>): Promise<DeliveryBooking> {
-    await sleep(LATENCY);
+    const user = currentUser();
     const d: DeliveryBooking = {
       ...input,
       id: uid(),
       reference: makeReference('DL'),
+      userId: user?.id,
       stage: 'received',
       status: 'pending',
       paymentStatus: 'unpaid',
       deliveryCode: deliveryCode(),
       createdAt: now(),
-      timeline: deliveryTimeline(0, 0),
+      timeline: deliveryTimeline(),
     };
-    storage.update<DeliveryBooking[]>(KEYS.deliveries, [], (p) => [d, ...p]);
-    void notify('booking_confirmed', 'Delivery booked', `${d.reference} received. Share delivery code ${d.deliveryCode} with your recipient.`, { reference: d.reference, link: `/track-delivery?ref=${d.reference}` });
+    const { error } = await supabase.from('deliveries').insert(toRow(d, deliveryColumns(d)));
+    if (error) throw new Error(friendlyError(error, 'We could not save your delivery. Please try again.'));
+    if (user) upsertLocal(KEYS.deliveries, d);
+    // Guests can't read the delivery back, so keep their copy (with the code) on this device.
+    storage.set(KEYS.draft(`created:${d.reference}`), d);
     return d;
   },
 
-  update(id: string, patch: Partial<DeliveryBooking>) {
-    let out: DeliveryBooking | undefined;
-    storage.update<DeliveryBooking[]>(KEYS.deliveries, [], (p) => p.map((d) => (d.id === id ? (out = { ...d, ...patch }) : d)));
-    return out;
+  update: (id: string, patch: Partial<DeliveryBooking>) => patchRecord<DeliveryBooking>(KEYS.deliveries, 'deliveries', id, patch, deliveryColumns),
+
+  canCancel: (d: DeliveryBooking) => ['received', 'rider_assigned'].includes(d.stage) && !['cancelled', 'cancellation_requested', 'completed'].includes(d.status),
+
+  async requestCancellation(id: string, reason: string): Promise<ServiceResult<DeliveryBooking>> {
+    const d = deliveryService.get(id);
+    if (!d || !deliveryService.canCancel(d)) return { ok: false, error: 'This delivery can no longer be cancelled online.' };
+    const status: BookingStatus = d.stage === 'received' ? 'cancelled' : 'cancellation_requested';
+    const next = { ...d, status, instructions: `${d.instructions ?? ''}\n[Cancellation: ${reason}]`.trim() };
+    const { error } = await supabase.from('deliveries').update({ status, data: toRow(next).data }).eq('id', d.id);
+    if (error) return { ok: false, error: friendlyError(error) };
+    upsertLocal(KEYS.deliveries, next);
+    return { ok: true, data: next };
   },
 
-  /** Demo: advance a delivery to the next stage (used by tracking simulator & admin). */
+  /** Staff: assign (or change) the rider. */
+  assignRider(id: string, rider: Driver) {
+    const d = deliveryService.get(id);
+    if (!d) return;
+    if (d.stage === 'received') return deliveryService.setStage(id, 'rider_assigned', rider);
+    return deliveryService.update(id, { rider });
+  },
+
+  /** Staff: move a delivery to a specific stage. */
+  setStage(id: string, stage: DeliveryStage, rider?: Driver) {
+    const d = deliveryService.get(id);
+    if (!d || d.status === 'cancelled') return d;
+    const idx = deliveryStages.findIndex((s) => s.key === stage);
+    const timeline = d.timeline.map((t, i) => (i <= idx ? { ...t, done: true, at: t.at ?? now() } : t));
+    const status: BookingStatus = stage === 'delivered' ? 'completed' : idx >= 3 ? 'in_progress' : idx >= 1 ? 'driver_assigned' : d.status;
+    return deliveryService.update(id, { stage, timeline, status, rider: rider ?? d.rider });
+  },
+
+  /** Staff: advance to the next stage. */
   advance(id: string) {
     const d = deliveryService.get(id);
     if (!d || d.status === 'cancelled' || d.status === 'cancellation_requested') return d;
     const idx = deliveryStages.findIndex((s) => s.key === d.stage);
     if (idx >= deliveryStages.length - 1) return d;
-    const next = deliveryStages[idx + 1].key as DeliveryStage;
-    const timeline = d.timeline.map((t, i) => (i <= idx + 1 ? { ...t, done: true, at: t.at ?? now() } : t));
-    const rider = d.rider ?? (idx + 1 >= 1 ? demoDrivers[4] : undefined);
-    const status: BookingStatus = next === 'delivered' ? 'completed' : idx + 1 >= 3 ? 'in_progress' : 'driver_assigned';
-    const labels: Partial<Record<DeliveryStage, [NotificationType, string]>> = {
-      rider_assigned: ['driver_assigned', 'Rider assigned to your delivery'],
-      collected: ['delivery_collected', 'Package collected'],
-      in_transit: ['delivery_in_transit', 'Package in transit'],
-      delivered: ['delivery_completed', 'Delivery completed'],
-    };
-    const n = labels[next];
-    if (n) void notify(n[0], n[1], `${d.reference}: ${deliveryStages[idx + 1].label}.`, { reference: d.reference, link: `/track-delivery?ref=${d.reference}` });
-    return deliveryService.update(id, { stage: next, timeline, rider, status });
+    return deliveryService.setStage(id, deliveryStages[idx + 1].key as DeliveryStage);
   },
 
-  async confirmDelivery(id: string, method: 'code' | 'photo' | 'signature', payload: { code?: string; receivedBy?: string }): Promise<ServiceResult<DeliveryBooking>> {
-    await sleep(LATENCY);
-    const d = deliveryService.get(id);
-    if (!d) return { ok: false, error: 'Delivery not found.' };
-    if (method === 'code' && payload.code?.trim() !== d.deliveryCode) return { ok: false, error: 'That delivery code does not match. Ask the recipient to check their SMS.' };
-    const timeline = d.timeline.map((t) => ({ ...t, done: true, at: t.at ?? now() }));
-    const next = deliveryService.update(id, { stage: 'delivered', status: 'completed', timeline, proof: { method, at: now(), receivedBy: payload.receivedBy } })!;
-    void notify('delivery_completed', 'Delivery confirmed', `${d.reference} confirmed by ${method}.`, { reference: d.reference });
-    return { ok: true, data: next };
+  /** Recipient confirms with the 4-digit code (works without an account). */
+  async confirmDelivery(reference: string, code: string, receivedBy?: string): Promise<ServiceResult<true>> {
+    const { data, error } = await supabase.rpc('confirm_delivery', { p_reference: reference, p_code: code, p_received_by: receivedBy ?? null });
+    if (error) return { ok: false, error: friendlyError(error) };
+    const res = data as { ok: boolean; error?: string } | null;
+    if (!res?.ok) return { ok: false, error: res?.error ?? 'Could not confirm this delivery.' };
+    return { ok: true, data: true };
   },
 };
 
@@ -197,112 +279,184 @@ export const deliveryService = {
 export const quoteService = {
   list: () => list<QuoteRequest>(KEYS.quotes),
   async create(input: Omit<QuoteRequest, 'id' | 'reference' | 'status' | 'createdAt'>): Promise<QuoteRequest> {
-    await sleep(LATENCY + 300);
-    const q: QuoteRequest = { ...input, id: uid(), reference: makeReference('QT'), status: 'new', createdAt: now() };
-    storage.update<QuoteRequest[]>(KEYS.quotes, [], (p) => [q, ...p]);
+    const user = currentUser();
+    const q: QuoteRequest = { ...input, id: uid(), reference: makeReference('QT'), userId: user?.id, status: 'new', createdAt: now() };
+    const { error } = await supabase.from('quotes').insert(toRow(q));
+    if (error) throw new Error(friendlyError(error, 'We could not send your request. Please try again.'));
+    if (user) upsertLocal(KEYS.quotes, q);
     return q;
   },
-  update(id: string, patch: Partial<QuoteRequest>) {
-    storage.update<QuoteRequest[]>(KEYS.quotes, [], (p) => p.map((q) => (q.id === id ? { ...q, ...patch } : q)));
-  },
+  update: (id: string, patch: Partial<QuoteRequest>) => patchRecord<QuoteRequest>(KEYS.quotes, 'quotes', id, patch),
 };
 
-/* ---------- Payments (SIMULATED) ---------- */
-export interface PaymentGateway {
-  /** Real gateways (Paystack, Flutterwave, …) are initialised server-side; the client only receives a checkout URL/reference. */
-  charge(input: { bookingReference: string; amount: number; method: PaymentMethodKind; description: string }): Promise<ServiceResult<PaymentRecord>>;
-}
-
-export const paymentService: PaymentGateway & { list(): PaymentRecord[] } = {
+/* ---------- Payments ----------
+   Online payment is not switched on yet: customers pay the rider on arrival
+   (cash or transfer) and staff record the payment here. */
+export const paymentService = {
   list: () => list<PaymentRecord>(KEYS.payments),
-  async charge({ bookingReference, amount, method, description }) {
-    await sleep(1600);
-    const record: PaymentRecord = { id: uid(), reference: makeReference('PY'), bookingReference, amount, method, status: method === 'cash' ? 'pending' : 'paid_demo', createdAt: now(), description, demo: true };
-    storage.update<PaymentRecord[]>(KEYS.payments, [], (p) => [record, ...p]);
-    const ride = bookingService.get(bookingReference);
-    if (ride) bookingService.update(ride.id, { paymentStatus: record.status, status: ride.status === 'pending' ? 'confirmed' : ride.status });
-    const del = deliveryService.get(bookingReference);
-    if (del) deliveryService.update(del.id, { paymentStatus: record.status, status: del.status === 'pending' ? 'confirmed' : del.status });
-    void notify('payment_confirmed', method === 'cash' ? 'Cash payment selected' : 'Payment successful (demo)', method === 'cash' ? `Pay the rider in cash on completion for ${bookingReference}.` : `Simulated payment for ${bookingReference} recorded. No real money was charged.`, { reference: bookingReference });
+  /** Staff: record a payment received for a booking, delivery or market order. */
+  async record(input: { bookingReference: string; amount: number; method: PaymentMethodKind; description: string; userId?: string }): Promise<ServiceResult<PaymentRecord>> {
+    const rec = { id: uid(), reference: makeReference('PY'), user_id: input.userId ?? null, booking_reference: input.bookingReference, amount: input.amount, method: input.method, status: 'paid', description: input.description };
+    const { error } = await supabase.from('payments').insert(rec);
+    if (error) return { ok: false, error: friendlyError(error) };
+    const ride = bookingService.get(input.bookingReference);
+    if (ride) bookingService.update(ride.id, { paymentStatus: 'paid' });
+    const del = deliveryService.get(input.bookingReference);
+    if (del) deliveryService.update(del.id, { paymentStatus: 'paid' });
+    const record: PaymentRecord = { id: rec.id, reference: rec.reference, bookingReference: rec.booking_reference, amount: rec.amount, method: rec.method, status: 'paid', createdAt: now(), description: rec.description, userId: input.userId };
+    upsertLocal(KEYS.payments, record);
     return { ok: true, data: record };
   },
 };
 
-/* ---------- Auth (MOCK — replace with a real identity provider) ---------- */
-type StoredUser = User & { password: string };
-export interface Session { userId: string; token: string; createdAt: string }
+/* ---------- Auth ---------- */
+export const STAFF_EMAIL_DOMAIN = 'staff.doorstepgo.app';
+export const staffEmail = (username: string) => `${username.trim().toLowerCase()}@${STAFF_EMAIL_DOMAIN}`;
+
+async function loadProfile(userId: string): Promise<User | null> {
+  const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
+  if (error || !data) return null;
+  const user = fromProfile(data);
+  storage.setMemory(KEYS.profile, user);
+  return user;
+}
 
 export const authService = {
-  current(): User | null {
-    ensureSeed();
-    const s = storage.get<Session | null>(KEYS.session, null);
-    if (!s) return null;
-    const u = storage.get<StoredUser[]>(KEYS.users, []).find((x) => x.id === s.userId);
-    if (!u) return null;
-    const { password: _pw, ...user } = u;
-    void _pw;
-    return user;
-  },
+  current: currentUser,
+  loadProfile,
+
   async login(email: string, password: string): Promise<ServiceResult<User>> {
-    await sleep(LATENCY + 200);
-    ensureSeed();
-    const u = storage.get<StoredUser[]>(KEYS.users, []).find((x) => x.email.toLowerCase() === email.trim().toLowerCase());
-    if (!u || u.password !== password) return { ok: false, error: 'Email or password is incorrect. Try the demo account below.' };
-    storage.set<Session>(KEYS.session, { userId: u.id, token: `demo.${uid()}`, createdAt: now() });
-    return { ok: true, data: authService.current()! };
+    if (email.trim().toLowerCase().endsWith(`@${STAFF_EMAIL_DOMAIN}`)) return { ok: false, error: 'Staff accounts sign in on the admin login page.' };
+    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error || !data.user) return { ok: false, error: friendlyError(error, 'Those sign-in details are incorrect.') };
+    const user = await loadProfile(data.user.id);
+    if (!user) return { ok: false, error: 'Your account profile could not be loaded. Please try again.' };
+    return { ok: true, data: user };
   },
-  async loginDemo(role: 'customer' | 'admin' = 'customer') {
-    ensureSeed();
-    if (role === 'admin') {
-      const users = storage.get<StoredUser[]>(KEYS.users, []);
-      if (!users.some((u) => u.id === 'u-admin')) {
-        storage.set(KEYS.users, [...users, { ...demoUser, id: 'u-admin', name: 'Ops Admin', email: 'admin.demo@example.com', role: 'admin' as const, password: 'admin1234' }]);
-      }
-      storage.set<Session>(KEYS.session, { userId: 'u-admin', token: `demo.${uid()}`, createdAt: now() });
-    } else {
-      storage.set<Session>(KEYS.session, { userId: demoUser.id, token: `demo.${uid()}`, createdAt: now() });
+
+  /** Staff sign in with a username + password. */
+  async loginStaff(username: string, password: string): Promise<ServiceResult<User>> {
+    const { data, error } = await supabase.auth.signInWithPassword({ email: staffEmail(username), password });
+    if (error || !data.user) return { ok: false, error: 'That username and password do not match a staff account.' };
+    const user = await loadProfile(data.user.id);
+    if (!user || !isStaffRole(user.role)) {
+      await supabase.auth.signOut();
+      return { ok: false, error: 'That username and password do not match a staff account.' };
     }
-    return authService.current()!;
+    return { ok: true, data: user };
   },
-  async register(input: { name: string; email: string; phone: string; password: string }): Promise<ServiceResult<User>> {
-    await sleep(LATENCY + 300);
-    ensureSeed();
-    const users = storage.get<StoredUser[]>(KEYS.users, []);
-    if (users.some((u) => u.email.toLowerCase() === input.email.toLowerCase())) return { ok: false, error: 'An account with this email already exists.' };
-    const user: StoredUser = {
-      ...input,
-      id: uid(),
-      role: 'customer',
-      memberSince: now().slice(0, 10),
-      loyaltyPoints: 500,
-      referralCode: `${input.name.split(' ')[0].toUpperCase().slice(0, 4)}-GO-${Math.floor(Math.random() * 90 + 10)}`,
-      savedAddresses: [],
-      favouriteServices: [],
-      preferences: { sms: true, email: true, push: true, whatsapp: true, marketing: false },
-    };
-    storage.set(KEYS.users, [...users, user]);
-    storage.set<Session>(KEYS.session, { userId: user.id, token: `demo.${uid()}`, createdAt: now() });
-    void notify('system', `Welcome to DoorstepGo, ${input.name.split(' ')[0]}!`, 'You have 500 welcome loyalty points. Use WELCOME20 for 20% off your first booking.');
-    return { ok: true, data: authService.current()! };
+
+  /** Returns `needsConfirmation` when the project requires email verification first. */
+  async register(input: { name: string; email: string; phone: string; password: string; referral?: string }): Promise<ServiceResult<User | { needsConfirmation: true }>> {
+    const { data, error } = await supabase.auth.signUp({
+      email: input.email.trim(),
+      password: input.password,
+      options: { data: { name: input.name.trim(), phone: input.phone.trim(), referred_by: input.referral?.trim().toUpperCase() || null }, emailRedirectTo: `${window.location.origin}/dashboard` },
+    });
+    if (error) return { ok: false, error: friendlyError(error) };
+    if (!data.session || !data.user) return { ok: true, data: { needsConfirmation: true } };
+    const user = await loadProfile(data.user.id);
+    if (!user) return { ok: false, error: 'Your account was created but could not be loaded. Please sign in.' };
+    return { ok: true, data: user };
   },
-  logout() {
-    storage.remove(KEYS.session);
+
+  async logout() {
+    await supabase.auth.signOut();
   },
-  updateProfile(patch: Partial<User>) {
-    const s = storage.get<Session | null>(KEYS.session, null);
-    if (!s) return;
-    storage.update<StoredUser[]>(KEYS.users, [], (p) => p.map((u) => (u.id === s.userId ? { ...u, ...patch } : u)));
+
+  /** Change password. Outside a reset-link session the current password is checked first. */
+  async changePassword(current: string | null, next: string): Promise<ServiceResult<true>> {
+    const user = currentUser();
+    if (!user) return { ok: false, error: 'Please sign in again.' };
+    if (current !== null) {
+      const { data } = await supabase.auth.getUser();
+      const mail = data.user?.email;
+      if (!mail) return { ok: false, error: 'Please sign in again.' };
+      const check = await supabase.auth.signInWithPassword({ email: mail, password: current });
+      if (check.error) return { ok: false, error: 'Your current password is incorrect.' };
+    }
+    const { error } = await supabase.auth.updateUser({ password: next });
+    if (error) return { ok: false, error: friendlyError(error) };
+    sessionStorage.removeItem('dsg.recovery');
+    return { ok: true, data: true };
   },
+
+  async requestPasswordReset(email: string): Promise<ServiceResult<true>> {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/dashboard/profile` });
+    if (error) return { ok: false, error: friendlyError(error) };
+    return { ok: true, data: true };
+  },
+
+  async updateProfile(patch: Partial<Pick<User, 'name' | 'phone' | 'avatar' | 'savedAddresses' | 'favouriteServices' | 'preferences'>>): Promise<ServiceResult<User>> {
+    const user = currentUser();
+    if (!user) return { ok: false, error: 'Please sign in again.' };
+    const next = { ...user, ...patch };
+    storage.setMemory(KEYS.profile, next);
+    const cols: Record<string, unknown> = {};
+    if (patch.name !== undefined) cols.name = patch.name;
+    if (patch.phone !== undefined) cols.phone = patch.phone;
+    if (patch.avatar !== undefined) cols.avatar = patch.avatar;
+    if (patch.savedAddresses !== undefined) cols.saved_addresses = patch.savedAddresses;
+    if (patch.favouriteServices !== undefined) cols.favourite_services = patch.favouriteServices;
+    if (patch.preferences !== undefined) cols.preferences = patch.preferences;
+    const { error } = await supabase.from('profiles').update(cols).eq('id', user.id);
+    if (error) {
+      storage.setMemory(KEYS.profile, user);
+      return { ok: false, error: friendlyError(error) };
+    }
+    return { ok: true, data: next };
+  },
+
   saveAddress(addr: Omit<SavedAddress, 'id'> & { id?: string }) {
-    const u = authService.current();
+    const u = currentUser();
     if (!u) return;
     const exists = addr.id && u.savedAddresses.some((a) => a.id === addr.id);
     const savedAddresses = exists ? u.savedAddresses.map((a) => (a.id === addr.id ? { ...a, ...addr, id: a.id } : a)) : [...u.savedAddresses, { ...addr, id: uid() }];
-    authService.updateProfile({ savedAddresses });
+    return authService.updateProfile({ savedAddresses });
   },
   removeAddress(id: string) {
-    const u = authService.current();
-    if (u) authService.updateProfile({ savedAddresses: u.savedAddresses.filter((a) => a.id !== id) });
+    const u = currentUser();
+    if (u) return authService.updateProfile({ savedAddresses: u.savedAddresses.filter((a) => a.id !== id) });
+  },
+
+  /** Admin: create another staff account (username + password). */
+  async createStaff(input: { username: string; password: string; name: string; role: 'admin' | 'dispatcher' }): Promise<ServiceResult<true>> {
+    const { error } = await supabase.rpc('create_staff_account', { p_username: input.username, p_password: input.password, p_name: input.name, p_role: input.role });
+    if (error) return { ok: false, error: friendlyError(error) };
+    return { ok: true, data: true };
+  },
+};
+
+/* ---------- Drivers / riders (staff) ---------- */
+export const driverService = {
+  list: () => list<Driver>(KEYS.drivers),
+  get: (id: string) => list<Driver>(KEYS.drivers).find((d) => d.id === id),
+  async create(input: Pick<Driver, 'name' | 'phone' | 'vehicle' | 'plate'> & Partial<Pick<Driver, 'kind' | 'areaId'>>): Promise<ServiceResult<Driver>> {
+    const { data, error } = await supabase
+      .from('drivers')
+      .insert({ name: input.name, phone: input.phone, vehicle: input.vehicle, plate: input.plate, kind: input.kind ?? 'motorcycle', area_id: input.areaId ?? null, status: 'offline' })
+      .select()
+      .single();
+    if (error) return { ok: false, error: friendlyError(error) };
+    const d = fromDriver(data);
+    upsertLocal(KEYS.drivers, d);
+    return { ok: true, data: d };
+  },
+  update(id: string, patch: Partial<Pick<Driver, 'name' | 'phone' | 'vehicle' | 'plate' | 'kind' | 'areaId' | 'status' | 'active'>>) {
+    const prev = driverService.get(id);
+    if (!prev) return;
+    upsertLocal(KEYS.drivers, { ...prev, ...patch });
+    const cols: Record<string, unknown> = { ...patch };
+    if ('areaId' in cols) {
+      cols.area_id = cols.areaId ?? null;
+      delete cols.areaId;
+    }
+    void supabase.from('drivers').update(cols).eq('id', id).then(({ error }) => {
+      if (error) {
+        upsertLocal(KEYS.drivers, prev);
+        reportWriteError(error);
+      }
+    });
   },
 };
 
@@ -310,48 +464,57 @@ export const authService = {
 export const merchantService = {
   list: () => list<Merchant>(KEYS.merchants),
   async register(input: Omit<Merchant, 'id' | 'status' | 'createdAt'>) {
-    await sleep(LATENCY + 300);
-    const m: Merchant = { ...input, id: uid(), status: 'lead', createdAt: now() };
-    storage.update<Merchant[]>(KEYS.merchants, [], (p) => [m, ...p]);
-    return { ...m, reference: makeReference('MC') };
+    const m: Merchant & { userId?: string } = { ...input, id: uid(), reference: makeReference('MC'), userId: currentUser()?.id, status: 'lead', createdAt: now() };
+    const { error } = await supabase.from('merchants').insert(toRow(m as Merchant & { reference: string }));
+    if (error) throw new Error(friendlyError(error, 'We could not send your registration. Please try again.'));
+    return m as Merchant & { reference: string };
   },
-  update(id: string, patch: Partial<Merchant>) {
-    storage.update<Merchant[]>(KEYS.merchants, [], (p) => p.map((m) => (m.id === id ? { ...m, ...patch } : m)));
-  },
+  update: (id: string, patch: Partial<Merchant>) => patchRecord<Merchant & { reference: string }>(KEYS.merchants, 'merchants', id, patch),
 };
 
-export interface ContactMessage { id: string; reference: string; name: string; email: string; phone?: string; subject: string; category: string; message: string; createdAt: string; status: 'open' | 'resolved' }
+export interface SupportReply { at: string; body: string; author: string }
+export interface ContactMessage { id: string; reference: string; name: string; email: string; phone?: string; subject: string; category: string; message: string; createdAt: string; status: 'open' | 'resolved'; userId?: string; replies?: SupportReply[] }
+export interface Complaint { id: string; reference: string; bookingReference: string; category: string; details: string; createdAt: string; status: 'open' | 'resolved'; userId?: string; replies?: SupportReply[] }
 
 export const supportService = {
   messages: () => list<ContactMessage>(KEYS.messages),
+  complaints: () => list<Complaint>(KEYS.complaints),
   async contact(input: Omit<ContactMessage, 'id' | 'reference' | 'createdAt' | 'status'>) {
-    await sleep(LATENCY + 300);
-    const m: ContactMessage = { ...input, id: uid(), reference: makeReference('TK'), createdAt: now(), status: 'open' };
-    storage.update<ContactMessage[]>(KEYS.messages, [], (p) => [m, ...p]);
+    const user = currentUser();
+    const m: ContactMessage = { ...input, id: uid(), reference: makeReference('TK'), userId: user?.id, createdAt: now(), status: 'open' };
+    const { error } = await supabase.from('contact_messages').insert(toRow(m));
+    if (error) throw new Error(friendlyError(error, 'We could not send your message. Please try again.'));
+    if (user) upsertLocal(KEYS.messages, m);
     return m;
   },
-  resolve(id: string) {
-    storage.update<ContactMessage[]>(KEYS.messages, [], (p) => p.map((m) => (m.id === id ? { ...m, status: 'resolved' as const } : m)));
+  resolve: (id: string) => patchRecord<ContactMessage>(KEYS.messages, 'contact_messages', id, { status: 'resolved' }),
+  resolveComplaint: (id: string) => patchRecord<Complaint>(KEYS.complaints, 'complaints', id, { status: 'resolved' }),
+  /** Staff: save a reply on the ticket and, when the sender has an account, deliver it as an in-app notification. */
+  reply(kind: 'message' | 'complaint', id: string, body: string, resolve = false) {
+    const key = kind === 'message' ? KEYS.messages : KEYS.complaints;
+    const table = kind === 'message' ? 'contact_messages' : 'complaints';
+    const prev = list<ContactMessage | Complaint>(key).find((x) => x.id === id);
+    if (!prev) return undefined;
+    const author = currentUser()?.name ?? 'DoorstepGo support';
+    const reply: SupportReply = { at: now(), body, author };
+    const next = patchRecord<ContactMessage | Complaint>(key, table, id, { replies: [...(prev.replies ?? []), reply], ...(resolve ? { status: 'resolved' as const } : {}) });
+    if (prev.userId) void notificationService.send(prev.userId, { type: 'system', title: `Reply to ${prev.reference}`, body, reference: prev.reference, link: '/dashboard/support' });
+    return { record: next, delivered: !!prev.userId };
   },
-  async subscribe(email: string) {
-    await sleep(LATENCY);
-    const listNow = storage.get<string[]>(KEYS.newsletter, []);
-    if (listNow.includes(email.toLowerCase())) return { ok: false as const, error: 'You are already subscribed.' };
-    storage.set(KEYS.newsletter, [...listNow, email.toLowerCase()]);
-    return { ok: true as const };
+  async subscribe(email: string): Promise<{ ok: true } | { ok: false; error: string }> {
+    const { error } = await supabase.from('newsletter_subscribers').insert({ email: email.trim().toLowerCase() });
+    if (error?.code === '23505') return { ok: false, error: 'You are already subscribed.' };
+    if (error) return { ok: false, error: friendlyError(error) };
+    return { ok: true };
   },
   async complaint(input: { reference: string; category: string; details: string }) {
-    await sleep(LATENCY);
-    const ticket = { ...input, id: uid(), ticket: makeReference('TK'), createdAt: now() };
-    storage.update<unknown[]>(KEYS.complaints, [], (p) => [ticket, ...p]);
-    void notify('system', 'Complaint received', `Ticket ${ticket.ticket} opened for ${input.reference}. Our team will respond shortly.`);
-    return ticket;
+    const user = currentUser();
+    const c: Complaint = { id: uid(), reference: makeReference('TK'), bookingReference: input.reference, category: input.category, details: input.details, userId: user?.id, createdAt: now(), status: 'open' };
+    const { error } = await supabase.from('complaints').insert(toRow(c));
+    if (error) throw new Error(friendlyError(error, 'We could not submit your complaint. Please try again.'));
+    if (user) upsertLocal(KEYS.complaints, c);
+    return { ...c, ticket: c.reference };
   },
 };
 
-/** Clears all demo data and reseeds — used by the "Reset demo" control. */
-export function resetDemo() {
-  storage.resetAll();
-  seeded = false;
-  ensureSeed();
-}
+export { fromDataRow };

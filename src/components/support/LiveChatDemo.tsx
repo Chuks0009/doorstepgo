@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Bot, RotateCcw, SendHorizontal } from 'lucide-react';
 import { bookingService, deliveryService } from '@/services/api';
-import { deliveryStages } from '@/data/seed';
+import { deliveryStages } from '@/config/stages';
 import { site, whatsappLink } from '@/config/site';
 import { pricing } from '@/config/pricing';
 import { usePrefersReducedMotion } from '@/hooks';
@@ -23,33 +23,33 @@ const QUICK = ['Track my delivery', 'Cancel a booking', 'Payment methods', 'Busi
 let seq = 0;
 const bot = (text: string, link?: Msg['link']): Msg => ({ id: ++seq, from: 'bot', text, link, at: new Date() });
 
-/** Scripted reply engine — keyword matching, no network calls. */
-function reply(input: string): Msg {
+/** Automated reply engine — keyword matching, plus live reference lookups. */
+async function reply(input: string): Promise<Msg> {
   const q = input.toLowerCase();
   const ref = input.toUpperCase().match(/DSG-(RD|DL)-[A-Z0-9]{4}-[A-Z0-9]{4}/)?.[0];
   if (ref) {
     if (ref.includes('-DL-')) {
-      const d = deliveryService.get(ref);
-      if (!d) return bot(`I couldn't find ${ref} in this browser. Double-check the reference — it's in your confirmation SMS.`);
+      const d = await deliveryService.lookup(ref).catch(() => undefined);
+      if (!d) return bot(`I couldn't find ${ref}. Double-check the reference — it's in your confirmation message.`);
       const stage = deliveryStages.find((s) => s.key === d.stage)?.label ?? d.stage;
       return bot(`${ref} is currently at “${stage}”${d.rider ? ` with ${d.rider.name.split(' ')[0]} (${d.rider.plate})` : ''}. Open live tracking for the full timeline.`, { to: `/track-delivery?ref=${ref}`, label: 'Open delivery tracking' });
     }
-    const b = bookingService.get(ref);
-    if (!b) return bot(`I couldn't find ride ${ref} in this browser. Check the reference and try again.`);
+    const b = await bookingService.lookup(ref).catch(() => undefined);
+    if (!b) return bot(`I couldn't find ride ${ref}. Check the reference and try again.`);
     return bot(`Ride ${ref} is ${b.status.replace(/_/g, ' ')}${b.driver ? ` — driver ${b.driver.name.split(' ')[0]}, plate ${b.driver.plate}` : ''}.`, { to: `/track-booking?ref=${ref}`, label: 'Open ride tracking' });
   }
   if (/\b(hi|hello|hey|good (morning|afternoon|evening))\b/.test(q)) return bot('Hello! 👋 Ask me about tracking, bookings, payments or refunds — or paste a booking reference.');
   if (/track|where|status|package|parcel/.test(q)) return bot('Sure — paste your reference (e.g. DSG-DL-4XKP-7RT2) and I will check it, or open the tracking page.', { to: '/track-delivery', label: 'Track a delivery' });
   if (/cancel/.test(q)) return bot(`You can cancel free within ${pricing.cancellation.freeWindowMinutes} minutes of booking, or before a driver is assigned. Manage it from your dashboard.`, { to: '/dashboard/bookings', label: 'Go to my bookings' });
-  if (/refund/.test(q)) return bot('Eligible refunds go back to your original payment method. Card refunds usually show within 3–7 working days (simulated in this demo).', { to: '/faq?q=refund', label: 'Read refund FAQs' });
-  if (/pay|card|transfer|ussd|cash|wallet/.test(q)) return bot('We are designed to accept cards, bank transfer, USSD, mobile money, wallet and cash on selected services. Payments in this demo are simulated.', { to: '/faq?q=payment', label: 'Payment FAQs' });
+  if (/refund/.test(q)) return bot('Eligible refunds go back to your original payment method. Our team confirms each refund with you directly.', { to: '/faq?q=refund', label: 'Read refund FAQs' });
+  if (/pay|card|transfer|ussd|cash|wallet/.test(q)) return bot('You pay on arrival — cash, bank transfer, mobile money or card (POS) — and our team records your payment. Online checkout is coming soon.', { to: '/faq?q=payment', label: 'Payment FAQs' });
   if (/price|fare|cost|how much|estimate/.test(q)) return bot('Fares are estimated upfront from distance, time and service tier. Start a booking to see an itemised estimate.', { to: '/booking', label: 'Get a fare estimate' });
   if (/business|corporate|bulk|merchant|company/.test(q)) return bot(`For business accounts, bulk deliveries or staff shuttles, request a quote or email ${site.contact.businessEmail}.`, { to: '/request-quote', label: 'Request a business quote' });
   if (/rider|driver|partner|join|job/.test(q)) return bot('Want to ride with us? Register your interest and our partner team will reach out.', { to: '/customers/riders', label: 'Become a rider' });
   if (/market/.test(q)) return bot('Market pickup: tell us the market, seller and stall — a rider collects already-paid items or shops from your list.', { to: '/delivery', label: 'Book a market pickup' });
   if (/human|agent|person|someone|call|complain/.test(q)) return bot(`I'll hand you over. Our team is on WhatsApp and on ${site.contact.phone} during operating hours.`, { to: whatsappLink(), label: 'Continue on WhatsApp', external: true });
   if (/thank/.test(q)) return bot('You are welcome! Anything else I can help with?');
-  return bot("I'm a demo assistant with scripted answers, so I may not get that one. Try a quick reply below, or talk to a human on WhatsApp.", { to: whatsappLink(), label: 'Chat on WhatsApp', external: true });
+  return bot("I'm an automated assistant, so I may not get that one. Try a quick reply below, or talk to a person on WhatsApp.", { to: whatsappLink(), label: 'Chat on WhatsApp', external: true });
 }
 
 const time = (d: Date) => d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
@@ -77,10 +77,13 @@ export function LiveChatDemo({ className }: { className?: string }) {
     setText('');
     setTyping(true);
     clearTimeout(timer.current);
+    const answer = reply(v);
     timer.current = setTimeout(() => {
-      setMsgs((m) => [...m, reply(v)]);
-      setTyping(false);
-    }, reduced ? 300 : 900 + Math.random() * 500);
+      void answer.then((msg) => {
+        setMsgs((m) => [...m, msg]);
+        setTyping(false);
+      });
+    }, reduced ? 300 : 700);
   };
 
   const onSubmit = (e: FormEvent) => {
@@ -98,9 +101,8 @@ export function LiveChatDemo({ className }: { className?: string }) {
         </span>
         <div className="min-w-0 flex-1">
           <p className="font-display font-bold">Go · Support assistant</p>
-          <p className="text-xs text-white/55">Scripted replies · usually instant</p>
+          <p className="text-xs text-white/55">Automated answers · live tracking lookups</p>
         </div>
-        <span className="rounded-full border border-go-400/40 bg-go-500/15 px-2.5 py-1 text-[11px] font-bold tracking-wide text-go-300 uppercase">Demo</span>
         <button type="button" onClick={() => { clearTimeout(timer.current); setTyping(false); setMsgs(initial()); }} className="grid size-10 place-items-center rounded-xl text-white/60 transition hover:bg-white/10 hover:text-white" aria-label="Restart conversation">
           <RotateCcw className="size-4" />
         </button>
@@ -165,7 +167,7 @@ export function LiveChatDemo({ className }: { className?: string }) {
           <SendHorizontal className="size-5" />
         </button>
       </form>
-      <p className="px-4 pb-3 text-center text-[11px] text-white/40">Live chat interface demonstration — answers are pre-scripted, no agent is connected.</p>
+      <p className="px-4 pb-3 text-center text-[11px] text-white/40">Automated assistant. For a person, choose “Talk to a human”.</p>
     </div>
   );
 }

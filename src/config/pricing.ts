@@ -47,7 +47,7 @@ export const pricing = {
       perishable: { label: 'Perishable / keep cool', fee: 150 },
       upright: { label: 'Keep upright', fee: 100 },
       documents: { label: 'Confidential documents', fee: 150 },
-      insurance: { label: 'Goods-in-transit cover (demo)', fee: 300 },
+      insurance: { label: 'Goods-in-transit cover', fee: 300 },
       signature: { label: 'Signature on delivery', fee: 50 },
     } as Record<string, { label: string; fee: number }>,
     marketPickupFee: 400,
@@ -79,12 +79,13 @@ export const promoCodes: PromoCode[] = [
 
 /** Configure which payment methods are offered. Flip `enabled` per market. */
 export const paymentMethods: PaymentMethodOption[] = [
-  { id: 'card', label: 'Debit / credit card', description: 'Visa, Mastercard, Verve', enabled: true, badge: 'Instant' },
-  { id: 'bank_transfer', label: 'Bank transfer', description: 'Pay to a one-time virtual account', enabled: true },
-  { id: 'ussd', label: 'USSD', description: 'Dial a short code from any bank', enabled: true },
+  // Collected by the rider on arrival; staff record each payment in the console.
+  { id: 'cash', label: 'Cash', description: 'Paid to the rider on completion', enabled: true },
+  { id: 'bank_transfer', label: 'Bank transfer', description: 'Transferred to the rider or company account', enabled: true },
   { id: 'mobile_money', label: 'Mobile money', description: 'OPay, PalmPay, MoMo and more', enabled: true },
-  { id: 'wallet', label: 'DoorstepGo wallet', description: 'Use your wallet balance', enabled: true, badge: 'Coming soon' },
-  { id: 'cash', label: 'Cash on completion', description: 'Pay the rider in cash', enabled: true },
+  { id: 'card', label: 'Card (POS)', description: 'Paid on a POS terminal', enabled: true },
+  { id: 'ussd', label: 'USSD', description: 'Online payment — coming soon', enabled: false, badge: 'Coming soon' },
+  { id: 'wallet', label: 'DoorstepGo wallet', description: 'Coming soon', enabled: false, badge: 'Coming soon' },
 ];
 
 export const loyalty = {

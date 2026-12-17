@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
-import { Check, CircleAlert, Copy, MessageCircle, Phone, Repeat, UserPlus, X } from 'lucide-react';
-import type { BookingStatus, RideBooking } from '@/types';
-import { Avatar, Button, Drawer, ExternalButton, StatusBadge, Stars } from '@/components/ui';
-import { bookingService, notificationService } from '@/services/api';
+import { Banknote, Check, CircleAlert, Copy, MessageCircle, Phone, Repeat, UserPlus, X } from 'lucide-react';
+import type { BookingStatus, Driver, PaymentMethodKind, RideBooking } from '@/types';
+import { Avatar, Button, Drawer, ExternalButton, StatusBadge } from '@/components/ui';
+import { bookingService, notificationService, paymentService } from '@/services/api';
 import { useToast } from '@/context/ToastContext';
+import { useDrivers } from '@/hooks/useData';
 import { findTier } from '@/data/services';
-import { demoUser } from '@/data/seed';
+import { paymentMethods } from '@/config/pricing';
 import { cityName, junctionLabel } from '@/config/locations';
 import { cn, formatDate, formatDateTime, formatTime, naira, titleCase } from '@/utils';
 import { DrawerSection, Kv, MiniSelect } from './kit';
-import { customerWhatsapp, fleet, kindLabel, needsApproval, telHref } from './data';
+import { customerWhatsapp, kindLabel, needsApproval, telHref } from './data';
 
 export const BOOKING_STATUS_OPTIONS: { value: BookingStatus; label: string }[] = [
   { value: 'pending', label: 'Pending' },
@@ -21,26 +22,18 @@ export const BOOKING_STATUS_OPTIONS: { value: BookingStatus; label: string }[] =
   { value: 'cancelled', label: 'Cancelled' },
 ];
 
-/** Admin-side booking mutations — all go through bookingService. */
+/** Admin-side booking mutations. Customer notifications are sent by database triggers. */
 export const bookingOps = {
   setStatus(b: RideBooking, status: BookingStatus) {
-    if (status === 'cancelled') {
-      bookingService.update(b.id, { status: 'cancelled', paymentStatus: b.paymentStatus === 'paid_demo' ? 'refunded_demo' : b.paymentStatus });
-      void notificationService.send({ type: 'booking_cancelled', title: 'Booking cancelled by operations', body: `${b.reference} was cancelled by our team${b.paymentStatus === 'paid_demo' ? '. A simulated refund has been issued.' : '.'}`, channels: ['in_app'], reference: b.reference });
-      return;
-    }
-    if (status === 'confirmed') {
+    if (status === 'cancelled' || status === 'confirmed') {
       bookingService.update(b.id, { status });
       return;
     }
     bookingService.setStatus(b.id, status);
   },
-  assign(b: RideBooking, driverId: string) {
-    const driver = fleet.find((d) => d.id === driverId);
-    if (!driver) return;
-    bookingService.update(b.id, { driver });
-    if (['pending', 'confirmed', 'modification_requested'].includes(b.status)) bookingService.setStatus(b.id, 'driver_assigned');
-    void notificationService.send({ type: 'driver_assigned', title: 'Driver assigned', body: `${driver.name} (${driver.rating}★, ${driver.plate}) will handle ${b.reference}.`, channels: ['in_app'], reference: b.reference, link: `/dashboard/bookings/${b.id}` });
+  assign(b: RideBooking, driver: Driver) {
+    if (['pending', 'confirmed', 'modification_requested'].includes(b.status)) bookingService.setStatus(b.id, 'driver_assigned', driver);
+    else bookingService.update(b.id, { driver });
   },
   resolveRequest(b: RideBooking, approve: boolean) {
     const next: BookingStatus = b.driver ? 'driver_assigned' : 'confirmed';
@@ -50,13 +43,16 @@ export const bookingOps = {
       instructions: approve ? b.instructions : `${b.instructions ?? ''}\n[Ops: change request declined]`.trim(),
     });
     const kind = b.status === 'cancellation_requested' ? 'cancellation' : 'change';
-    void notificationService.send({ type: 'system', title: `Your ${kind} request was ${approve ? 'approved' : 'declined'}`, body: `${b.reference}: our operations team ${approve ? 'approved' : 'declined'} your ${kind} request.`, channels: ['in_app'], reference: b.reference });
+    if (b.userId) void notificationService.send(b.userId, { type: 'system', title: `Your ${kind} request was ${approve ? 'approved' : 'declined'}`, body: `${b.reference}: our operations team ${approve ? 'approved' : 'declined'} your ${kind} request.`, reference: b.reference, link: `/dashboard/bookings/${b.id}` });
   },
 };
 
 export function BookingDrawer({ booking, onClose }: { booking: RideBooking | null; onClose: () => void }) {
   const toast = useToast();
+  const drivers = useDrivers().filter((d) => d.active !== false);
   const [driverId, setDriverId] = useState('');
+  const [payMethod, setPayMethod] = useState<PaymentMethodKind>('cash');
+  const [paying, setPaying] = useState(false);
   const [status, setStatus] = useState<BookingStatus>('pending');
   useEffect(() => {
     if (booking) {
@@ -138,7 +134,6 @@ export function BookingDrawer({ booking, onClose }: { booking: RideBooking | nul
                 <div className="min-w-0 flex-1">
                   <p className="font-semibold text-ink-900">{b.driver.name}</p>
                   <p className="truncate text-xs text-muted">{b.driver.vehicle} · {b.driver.plate}</p>
-                  <Stars value={b.driver.rating} />
                 </div>
                 <a href={telHref(b.driver.phone)} aria-label={`Call ${b.driver.name}`} className="grid size-9 place-items-center rounded-lg border border-line text-text-2 hover:text-brand-700"><Phone className="size-4" /></a>
               </div>
@@ -146,8 +141,8 @@ export function BookingDrawer({ booking, onClose }: { booking: RideBooking | nul
               <p className="mb-3 rounded-xl border border-dashed border-warn/40 bg-warn-bg/50 p-3 text-xs font-medium text-warn">No driver assigned yet.</p>
             )}
             <div className="flex items-end gap-2">
-              <MiniSelect className="flex-1" label="Assign driver" srLabel={false} value={driverId} onChange={(e) => setDriverId(e.target.value)} options={[{ value: '', label: 'Select a driver…' }, ...fleet.map((d) => ({ value: d.id, label: `${d.name} · ${d.rating}★ · ${d.plate}` }))]} />
-              <Button size="sm" variant="brand" className="h-10" disabled={!driverId || driverId === b.driver?.id || b.status === 'cancelled' || b.status === 'completed'} iconLeft={<UserPlus className="size-4" />} onClick={() => { bookingOps.assign(b, driverId); toast({ title: 'Driver assigned', body: `${fleet.find((d) => d.id === driverId)?.name} → ${b.reference} (demo dispatch).` }); }}>Assign</Button>
+              <MiniSelect className="flex-1" label="Assign driver" srLabel={false} value={driverId} onChange={(e) => setDriverId(e.target.value)} options={[{ value: '', label: drivers.length ? 'Select a driver…' : 'No riders yet — add them in Riders & fleet' }, ...drivers.map((d) => ({ value: d.id, label: `${d.name}${d.plate ? ` · ${d.plate}` : ''}${d.status === 'available' ? ' · available' : ''}` }))]} />
+              <Button size="sm" variant="brand" className="h-10" disabled={!driverId || driverId === b.driver?.id || b.status === 'cancelled' || b.status === 'completed'} iconLeft={<UserPlus className="size-4" />} onClick={() => { const d = drivers.find((x) => x.id === driverId); if (!d) return; bookingOps.assign(b, d); toast({ title: 'Driver assigned', body: `${d.name} → ${b.reference}. The customer has been notified.` }); }}>Assign</Button>
             </div>
             <div className="mt-3 flex items-end gap-2">
               <MiniSelect className="flex-1" label="Change status" srLabel={false} value={status} onChange={(e) => setStatus(e.target.value as BookingStatus)} options={BOOKING_STATUS_OPTIONS} />
@@ -162,21 +157,49 @@ export function BookingDrawer({ booking, onClose }: { booking: RideBooking | nul
               {b.fare.discount > 0 && <Kv label="Discount">−{naira(b.fare.discount)}</Kv>}
               <div className="flex items-center justify-between pt-2.5"><dt className="font-semibold text-ink-900">Total (estimate)</dt><dd className="font-display text-lg font-bold text-ink-900">{naira(b.fare.total)}</dd></div>
             </dl>
-            <p className="mt-1 text-[11px] text-muted">{b.fare.distanceKm.toFixed(1)} km · ~{Math.round(b.fare.durationMin)} min · payments are simulated</p>
+            <p className="mt-1 text-[11px] text-muted">{b.fare.distanceKm.toFixed(1)} km · ~{Math.round(b.fare.durationMin)} min · paid on arrival</p>
+            {b.paymentStatus !== 'paid' && b.status !== 'cancelled' && (
+              <div className="mt-3 flex items-end gap-2">
+                <MiniSelect className="flex-1" label="Payment method" srLabel={false} value={payMethod} onChange={(e) => setPayMethod(e.target.value as PaymentMethodKind)} options={paymentMethods.filter((m) => m.enabled).map((m) => ({ value: m.id, label: m.label }))} />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="h-10"
+                  loading={paying}
+                  iconLeft={<Banknote className="size-4" />}
+                  onClick={async () => {
+                    setPaying(true);
+                    const r = await paymentService.record({ bookingReference: b.reference, amount: b.fare.total, method: payMethod, description: `${kindLabel[b.kind]} · ${b.reference}`, userId: b.userId });
+                    setPaying(false);
+                    toast(r.ok ? { title: 'Payment recorded', body: `${naira(b.fare.total)} for ${b.reference}` } : { title: 'Could not record payment', body: r.error, tone: 'error' });
+                  }}
+                >
+                  Record {naira(b.fare.total)}
+                </Button>
+              </div>
+            )}
           </DrawerSection>
 
           <DrawerSection title="Customer">
-            <div className="flex items-center gap-3">
-              <Avatar src={demoUser.avatar} name={demoUser.name} size={36} />
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold text-ink-900">{demoUser.name}</p>
-                <p className="text-xs text-muted">{demoUser.phone} · demo account</p>
-              </div>
-            </div>
-            <div className="mt-3 flex gap-2">
-              <ExternalButton href={telHref(demoUser.phone)} size="sm" variant="outline" iconLeft={<Phone className="size-4" />}>Call</ExternalButton>
-              <ExternalButton href={customerWhatsapp(demoUser.phone, `Hello ${demoUser.name.split(' ')[0]}, this is DoorstepGo operations about booking ${b.reference}.`)} target="_blank" rel="noreferrer" size="sm" variant="outline" iconLeft={<MessageCircle className="size-4" />}>WhatsApp</ExternalButton>
-            </div>
+            {b.customer ? (
+              <>
+                <div className="flex items-center gap-3">
+                  <Avatar name={b.customer.name} size={36} />
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-ink-900">{b.customer.name}</p>
+                    <p className="text-xs text-muted">{b.customer.phone}{b.customer.email ? ` · ${b.customer.email}` : ''}</p>
+                  </div>
+                </div>
+                {b.customer.phone && (
+                  <div className="mt-3 flex gap-2">
+                    <ExternalButton href={telHref(b.customer.phone)} size="sm" variant="outline" iconLeft={<Phone className="size-4" />}>Call</ExternalButton>
+                    <ExternalButton href={customerWhatsapp(b.customer.phone, `Hello ${b.customer.name.split(' ')[0]}, this is DoorstepGo operations about booking ${b.reference}.`)} target="_blank" rel="noreferrer" size="sm" variant="outline" iconLeft={<MessageCircle className="size-4" />}>WhatsApp</ExternalButton>
+                  </div>
+                )}
+              </>
+            ) : (
+              <p className="text-xs text-muted">No contact details on this booking.</p>
+            )}
           </DrawerSection>
 
           <DrawerSection title="Timeline">

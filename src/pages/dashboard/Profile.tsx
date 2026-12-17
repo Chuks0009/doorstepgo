@@ -8,11 +8,11 @@ import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { useForm, usePageMeta, useStore } from '@/hooks';
 import { useBookings, useDeliveries } from '@/hooks/useData';
-import { authService } from '@/services/api';
+import { authService, supportService } from '@/services/api';
 import { KEYS, storage } from '@/services/storage';
 import { deliveryCategories, tiersByKind } from '@/data/services';
 import { site } from '@/config/site';
-import { email, matches, minLen, phone, required, strongPassword } from '@/utils/validation';
+import { matches, minLen, phone, required, strongPassword } from '@/utils/validation';
 import { cn, formatDate } from '@/utils';
 
 const avatarSeeds = ['AdaNwosu', 'Chioma', 'Tunde', 'Zainab', 'Emeka', 'Kemi'];
@@ -23,8 +23,9 @@ type Privacy = { firstNameOnly: boolean; shareTrips: boolean; analytics: boolean
 const defaultPrivacy: Privacy = { firstNameOnly: true, shareTrips: false, analytics: true };
 const readPrivacy = () => storage.get<Privacy>(PRIVACY_KEY, defaultPrivacy);
 
-const profileSchema = { name: [required('Enter your full name'), minLen(2)], email: [required('Enter your email'), email()], phone: [required('Enter your phone number'), phone()] };
-const pwSchema = { current: [required('Enter your current password')], next: [required('Choose a new password'), strongPassword()], confirm: [required('Confirm your new password'), matches('next', 'Passwords do not match')] };
+const profileSchema = { name: [required('Enter your full name'), minLen(2)], phone: [required('Enter your phone number'), phone()] };
+const pwSchemaFull = { current: [required('Enter your current password')], next: [required('Choose a new password'), strongPassword()], confirm: [required('Confirm your new password'), matches('next', 'Passwords do not match')] };
+const pwSchemaRecovery = { next: [required('Choose a new password'), strongPassword()], confirm: [required('Confirm your new password'), matches('next', 'Passwords do not match')] };
 
 export default function ProfilePage() {
   usePageMeta('Profile & settings');
@@ -42,7 +43,9 @@ export default function ProfilePage() {
 
   const initial = useMemo(() => ({ name: user?.name ?? '', email: user?.email ?? '', phone: user?.phone ?? '' }), [user?.name, user?.email, user?.phone]);
   const form = useForm(initial, profileSchema);
-  const pw = useForm({ current: '', next: '', confirm: '' }, pwSchema);
+  const [recovery] = useState(() => sessionStorage.getItem('dsg.recovery') === '1');
+  const pw = useForm({ current: '', next: '', confirm: '' }, recovery ? pwSchemaRecovery : pwSchemaFull);
+  const [pwBusy, setPwBusy] = useState(false);
 
   useEffect(() => {
     if (!hash) return;
@@ -52,16 +55,15 @@ export default function ProfilePage() {
 
   if (!user) return null;
   const loyal = loyaltyStatus(user.loyaltyPoints);
-  const dirty = form.values.name !== user.name || form.values.email !== user.email || form.values.phone !== user.phone;
+  const dirty = form.values.name !== user.name || form.values.phone !== user.phone;
 
   const saveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!form.check()) return;
     setSaving(true);
-    await new Promise((r) => setTimeout(r, 400));
-    authService.updateProfile({ name: form.values.name.trim(), email: form.values.email.trim(), phone: form.values.phone.trim() });
+    const res = await authService.updateProfile({ name: form.values.name.trim(), phone: form.values.phone.trim() });
     setSaving(false);
-    toast({ title: 'Profile updated', body: 'Your details have been saved.' });
+    toast(res.ok ? { title: 'Profile updated', body: 'Your details have been saved.' } : { title: 'Not saved', body: res.error, tone: 'error' });
   };
 
   const toggleFav = (id: string, on: boolean) => {
@@ -74,15 +76,28 @@ export default function ProfilePage() {
     toast({ title: 'Privacy setting saved' });
   };
 
-  const changePassword = (e: React.FormEvent) => {
+  const changePassword = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!pw.check()) return;
+    setPwBusy(true);
+    const res = await authService.changePassword(recovery ? null : pw.values.current, pw.values.next);
+    setPwBusy(false);
+    if (!res.ok) return toast({ title: 'Password not changed', body: res.error, tone: 'error' });
     pw.reset();
-    toast({ title: 'Password change simulated', body: 'In this demo your sign-in password is not changed.', tone: 'info' });
+    toast({ title: 'Password changed', body: 'Use your new password next time you sign in.' });
   };
 
-  const signOut = () => {
-    logout();
+  const requestDeletion = async () => {
+    try {
+      await supportService.contact({ name: user.name, email: user.email, phone: user.phone, category: 'account', subject: 'Account deletion request', message: `Please delete the DoorstepGo account for ${user.email} (user ${user.id}).` });
+      toast({ title: 'Deletion request sent', body: 'Our team will confirm by email before anything is removed.' });
+    } catch (err) {
+      toast({ title: 'Request not sent', body: err instanceof Error ? err.message : 'Please try again.', tone: 'error' });
+    }
+  };
+
+  const signOut = async () => {
+    await logout();
     navigate('/');
   };
 
@@ -107,7 +122,7 @@ export default function ProfilePage() {
           </div>
           <div className="min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              <h2 className="text-2xl font-bold text-ink-900">{user.name}</h2>
+              <h2 className="font-display text-2xl font-bold text-ink-900">{user.name}</h2>
               <Badge tone="go">{loyal.current.name}</Badge>
               <Badge tone="neutral" className="capitalize">{user.role}</Badge>
             </div>
@@ -130,7 +145,7 @@ export default function ProfilePage() {
             <form onSubmit={saveProfile} noValidate className="space-y-4">
               <Input label="Full name" required autoComplete="name" {...form.field('name')} />
               <div className="grid gap-4 sm:grid-cols-2">
-                <Input label="Email" type="email" required autoComplete="email" icon={<Mail />} {...form.field('email')} />
+                <Input label="Email" type="email" readOnly disabled autoComplete="email" icon={<Mail />} hint="Contact support to change the email on your account." value={user.email} />
                 <Input label="Phone" type="tel" required autoComplete="tel" icon={<Phone />} {...form.field('phone')} />
               </div>
               <div className="flex flex-wrap justify-end gap-2">
@@ -163,14 +178,14 @@ export default function ProfilePage() {
 
           <Panel title="Security" subtitle="Change your password" icon={<KeyRound />}>
             <form onSubmit={changePassword} noValidate className="space-y-4">
-              <Input label="Current password" type="password" required autoComplete="current-password" {...pw.field('current')} />
+              {!recovery && <Input label="Current password" type="password" required autoComplete="current-password" {...pw.field('current')} />}
               <div className="grid gap-4 sm:grid-cols-2">
                 <Input label="New password" type="password" required autoComplete="new-password" hint="8+ characters with a letter and a number" {...pw.field('next')} />
                 <Input label="Confirm new password" type="password" required autoComplete="new-password" {...pw.field('confirm')} />
               </div>
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="flex items-center gap-1.5 text-[13px] text-muted"><ShieldCheck className="size-4 text-ok" aria-hidden /> Demo — real authentication arrives with the backend.</p>
-                <Button type="submit" variant="ink">Update password</Button>
+                <p className="flex items-center gap-1.5 text-[13px] text-muted"><ShieldCheck className="size-4 text-ok" aria-hidden /> Your password is stored securely and never shown to our team.</p>
+                <Button type="submit" variant="ink" loading={pwBusy}>Update password</Button>
               </div>
             </form>
           </Panel>
@@ -238,12 +253,12 @@ export default function ProfilePage() {
         onClose={() => { setDeleteOpen(false); setDeleteText(''); }}
         title="Delete your account?"
         size="sm"
-        footer={<><Button variant="ghost" onClick={() => { setDeleteOpen(false); setDeleteText(''); }}>Cancel</Button><Button variant="danger" disabled={deleteText !== 'DELETE'} onClick={() => { setDeleteOpen(false); setDeleteText(''); toast({ title: 'Deletion request simulated', body: 'In this demo your account is kept. A real request would be confirmed by email.', tone: 'info' }); }}>Delete account</Button></>}
+        footer={<><Button variant="ghost" onClick={() => { setDeleteOpen(false); setDeleteText(''); }}>Cancel</Button><Button variant="danger" disabled={deleteText !== 'DELETE'} onClick={() => { setDeleteOpen(false); setDeleteText(''); void requestDeletion(); }}>Request deletion</Button></>}
       >
         <div className="space-y-4 text-sm text-text-2">
           <p>This would permanently remove your profile, saved places, loyalty points and booking history. Active bookings must be completed or cancelled first.</p>
           <Input label={<>Type <span className="font-mono font-bold">DELETE</span> to confirm</>} value={deleteText} onChange={(e) => setDeleteText(e.target.value)} autoComplete="off" />
-          <p className="text-xs text-muted">Demo — nothing will actually be deleted.</p>
+          <p className="text-xs text-muted">Our team confirms every deletion request by email before removing anything.</p>
         </div>
       </Modal>
     </div>

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { Bike, Check, ClipboardCheck, MapPin, Navigation, Package, PackageCheck, Truck, UserCheck } from 'lucide-react';
-import { deliveryStages } from '@/data/seed';
+import { deliveryStages } from '@/config/stages';
 import { useInterval, usePrefersReducedMotion } from '@/hooks';
 import { cn } from '@/utils';
 

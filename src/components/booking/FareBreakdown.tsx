@@ -17,7 +17,7 @@ export function FareBreakdown({ fare, className, dark, title = 'Estimated fare',
           </AnimatePresence>
         </div>
         <span className={cn('rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wide uppercase', confirmed ? 'bg-ok-bg text-ok' : dark ? 'bg-go-500/20 text-go-300' : 'bg-go-50 text-go-700')}>
-          {confirmed ? 'Confirmed (demo)' : 'Estimate'}
+          {confirmed ? 'Confirmed' : 'Estimate'}
         </span>
       </div>
       {fare ? (

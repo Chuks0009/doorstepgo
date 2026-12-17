@@ -82,7 +82,7 @@ export function BookingFlow({ steps, dark }: { steps: FlowStep[]; dark?: boolean
         >
           <span className={cn('font-display text-7xl font-extrabold', dark ? 'text-white/10' : 'text-ink-900/10')}>{String(active + 1).padStart(2, '0')}</span>
           <div>
-            <h3 className={cn('text-2xl font-bold', dark ? 'text-white' : 'text-ink-900')}>{s.title}</h3>
+            <h3 className={cn('font-display text-2xl font-bold', dark ? 'text-white' : 'text-ink-900')}>{s.title}</h3>
             <p className={cn('mt-2 max-w-2xl leading-relaxed', dark ? 'text-white/70' : 'text-text-2')}>{s.body}</p>
             {s.detail && (
               <ul className="mt-4 flex flex-wrap gap-2">

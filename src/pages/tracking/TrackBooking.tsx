@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  CalendarClock, CircleAlert, Clock, Flag, Link2, Lock, MapPin, Pause, PencilLine, Phone, Play, Route, Search, Share2, ShieldCheck, Siren, SkipForward, Ticket, Users, XCircle, Zap,
+  CalendarClock, CircleAlert, Clock, Flag, Link2, Lock, MapPin, PencilLine, Phone, Route, Search, Share2, ShieldCheck, Siren, Ticket, Users, XCircle,
 } from 'lucide-react';
 import { PageHero } from '@/components/layout/PageHero';
-import { Badge, Button, ButtonLink, DemoNotice, ExternalButton, Modal, StatusBadge, Toggle, WhatsappGlyph } from '@/components/ui';
+import { Badge, Button, ButtonLink, InfoNote, ExternalButton, Modal, StatusBadge, WhatsappGlyph } from '@/components/ui';
+import { PageLoader } from '@/components/layout/PageLoader';
 import { RouteMap } from '@/components/tracking/RouteMap';
 import { CopyChip, DriverCard, KeyValue, LiveAnnouncer, SectionCard, TrackIntro, TrackLookup, TrackNotFound, TrackingTimeline, useCopy } from '@/components/tracking/TrackingParts';
 import { HelpPanel } from '@/components/support/HelpPanel';
 import { useBookings } from '@/hooks/useData';
-import { useInterval, usePageMeta } from '@/hooks';
+import { usePageMeta } from '@/hooks';
+import { useTracked } from '@/hooks/useTracked';
 import { bookingService } from '@/services/api';
 import { findTier } from '@/data/services';
 import { junctionLabel } from '@/config/locations';
@@ -18,12 +20,6 @@ import { site, whatsappLink } from '@/config/site';
 import { useAuth } from '@/context/AuthContext';
 import { formatDate, formatTime, naira, titleCase } from '@/utils';
 import type { BookingStatus, RideBooking } from '@/types';
-
-const SAMPLES = [
-  { ref: 'DSG-RD-7KQ4-2M9P', note: 'Driver arriving' },
-  { ref: 'DSG-RD-H3TX-8WQ2', note: 'Scheduled' },
-  { ref: 'DSG-RD-2NBV-6YHK', note: 'Completed' },
-];
 
 const ORDER: BookingStatus[] = ['pending', 'driver_assigned', 'driver_arriving', 'in_progress', 'completed'];
 const STAGE_T = [-1, 0.1, 0.75, 1.5, 2];
@@ -41,11 +37,11 @@ const statusIndex = (s: BookingStatus) => {
 const kindLabel: Record<RideBooking['kind'], string> = { motorcycle: 'Motorcycle', tricycle: 'Tricycle (keke)', shuttle: 'Shuttle' };
 
 export default function TrackBookingPage() {
-  usePageMeta('Track a booking', 'Follow your DoorstepGo ride — driver details, trip timeline, simulated route map, trip sharing and emergency support access.');
+  usePageMeta('Track a booking', 'Follow your DoorstepGo ride live — driver details, trip timeline, trip sharing and emergency support access.');
   const [params, setParams] = useSearchParams();
   const ref = (params.get('ref') ?? '').trim();
   const bookings = useBookings();
-  const booking = useMemo(() => (ref ? bookings.find((b) => b.reference.toLowerCase() === ref.toLowerCase() || b.id === ref) : undefined), [bookings, ref]);
+  const tracked = useTracked(ref, bookings, bookingService.lookup);
   const resultsRef = useRef<HTMLDivElement>(null);
 
   const lookup = (r: string) => {
@@ -62,7 +58,7 @@ export default function TrackBookingPage() {
         title={<>Follow your ride, <span className="text-gradient-go">every turn.</span></>}
         subtitle="See your driver, their vehicle and plate, the trip timeline and share your journey with someone you trust."
       >
-        <TrackLookup prefix="RD" label="Track a ride booking by reference" samples={SAMPLES} initial={ref} onSubmit={lookup} />
+        <TrackLookup prefix="RD" label="Track a ride booking by reference" samples={[]} initial={ref} onSubmit={lookup} />
       </PageHero>
 
       <div ref={resultsRef} className="scroll-mt-20 bg-canvas py-12 lg:py-16">
@@ -76,10 +72,12 @@ export default function TrackBookingPage() {
               ]}
               aside={<HelpPanel message="Hello DoorstepGo, I need help with a ride booking." />}
             />
-          ) : !booking ? (
-            <TrackNotFound reference={ref} kind="booking" samples={SAMPLES.map((s) => s.ref)} onPick={lookup} />
+          ) : tracked.status === 'found' ? (
+            <RideTracker key={tracked.record.id} booking={tracked.record} />
+          ) : tracked.status === 'loading' || tracked.status === 'idle' ? (
+            <PageLoader light />
           ) : (
-            <RideTracker key={booking.id} booking={booking} />
+            <TrackNotFound reference={ref} kind="booking" samples={[]} onPick={lookup} />
           )}
         </div>
       </div>
@@ -93,8 +91,7 @@ function RideTracker({ booking: b }: { booking: RideBooking }) {
   const idx = statusIndex(b.status);
   const cancelled = b.status === 'cancelled' || b.status === 'cancellation_requested';
   const completed = b.status === 'completed';
-  const canAdvance = !cancelled && !completed;
-  const [auto, setAuto] = useState(false);
+  const live = !cancelled && !completed;
   const [sosOpen, setSosOpen] = useState(false);
   const [announce, setAnnounce] = useState('');
   const prev = useRef(b.status);
@@ -119,17 +116,8 @@ function RideTracker({ booking: b }: { booking: RideBooking }) {
     }
   }, [b.status, b.timeline, idx]);
 
-  useEffect(() => {
-    if (!canAdvance) setAuto(false);
-  }, [canAdvance]);
-
-  const next = () => {
-    if (canAdvance) bookingService.setStatus(b.id, ORDER[idx + 1]);
-  };
-  useInterval(next, auto && canAdvance ? 3500 : null);
-
-  const minutes = idx === 1 ? 8 : idx === 2 ? 3 : idx === 3 ? Math.max(4, Math.round(b.fare.durationMin * 0.5)) : 0;
-  const etaLabel = cancelled ? undefined : completed ? 'Arrived' : idx === 0 ? `${formatDate(b.date, { day: 'numeric', month: 'short' })} · ${formatTime(b.time)}` : idx === 3 ? `Arriving ~${minutes} min` : `Driver ~${minutes} min away`;
+  const tripMin = Math.max(1, Math.round(b.fare.durationMin));
+  const etaLabel = cancelled ? undefined : completed ? 'Arrived' : idx === 0 ? `${formatDate(b.date, { day: 'numeric', month: 'short' })} · ${formatTime(b.time)}` : idx === 3 ? `~${tripMin} min trip` : 'Driver on the way';
   const pct = Math.round((idx / (ORDER.length - 1)) * 100);
   const shareUrl = `${window.location.origin}/track-booking?ref=${b.reference}`;
   const shareText = `I'm on a ${site.name} ${kindLabel[b.kind].toLowerCase()} ride from ${pickupLabel} to ${dropLabel}${b.driver ? ` with ${b.driver.name} (${b.driver.plate})` : ''}. Follow my trip: ${shareUrl}`;
@@ -153,14 +141,14 @@ function RideTracker({ booking: b }: { booking: RideBooking }) {
         <div className="mt-6 grid gap-6 md:grid-cols-[1fr_auto] md:items-end">
           <div>
             <p className="text-xs font-bold tracking-[0.14em] text-go-300 uppercase">{tier?.name ?? kindLabel[b.kind]}</p>
-            <h2 id="rd-status" className="mt-2 text-3xl font-extrabold sm:text-4xl">{cancelled ? (b.status === 'cancelled' ? 'Booking cancelled' : 'Cancellation requested') : b.timeline[idx]?.label ?? titleCase(b.status)}</h2>
-            <p className="mt-2 max-w-xl text-white/70">{cancelled ? 'This trip will not go ahead. Any payment is refunded to the original method (demo).' : descriptions[`r${idx}`]}</p>
+            <h2 id="rd-status" className="font-headline mt-2 text-3xl sm:text-4xl">{cancelled ? (b.status === 'cancelled' ? 'Booking cancelled' : 'Cancellation requested') : b.timeline[idx]?.label ?? titleCase(b.status)}</h2>
+            <p className="mt-2 max-w-xl text-white/70">{cancelled ? 'This trip will not go ahead. If you already paid, our team will arrange your refund.' : descriptions[`r${idx}`]}</p>
           </div>
           {!cancelled && (
             <div className="rounded-2xl border border-white/10 bg-white/5 px-5 py-4 backdrop-blur md:text-right">
               <p className="flex items-center gap-1.5 text-xs font-semibold text-white/60 md:justify-end"><Clock className="size-3.5" aria-hidden /> {completed ? 'Trip completed' : idx === 0 ? 'Scheduled pickup' : idx === 3 ? 'Arriving in' : 'Driver arriving in'}</p>
-              <p className="mt-1 font-display text-3xl font-extrabold tabular-nums">{completed ? '✓' : idx === 0 ? formatTime(b.time) : `${minutes} min`}</p>
-              <p className="text-xs text-white/50">{idx === 0 ? formatDate(b.date) : 'Estimate — simulated'}</p>
+              <p className="mt-1 font-display text-3xl font-extrabold tabular-nums">{completed ? '✓' : idx === 0 ? formatTime(b.time) : idx === 3 ? `~${tripMin} min` : 'On the way'}</p>
+              <p className="text-xs text-white/50">{idx === 0 ? formatDate(b.date) : idx === 3 ? 'Estimated trip time' : 'Updates appear here live'}</p>
             </div>
           )}
         </div>
@@ -176,9 +164,9 @@ function RideTracker({ booking: b }: { booking: RideBooking }) {
 
       <div className="grid gap-6 lg:grid-cols-[1.55fr_1fr]">
         <div className="min-w-0 space-y-6">
-          <RouteMap t={cancelled ? -1 : STAGE_T[idx]} vehicle={b.kind === 'motorcycle' ? 'bike' : 'car'} pickupLabel={pickupLabel} dropLabel={dropLabel} etaLabel={etaLabel} live={canAdvance} />
+          <RouteMap t={cancelled ? -1 : STAGE_T[idx]} vehicle={b.kind === 'motorcycle' ? 'bike' : 'car'} pickupLabel={pickupLabel} dropLabel={dropLabel} etaLabel={etaLabel} live={live} />
 
-          <SectionCard title="Trip timeline" icon={<Route />} action={<Badge tone={cancelled ? 'crit' : completed ? 'ok' : 'go'} dot>{cancelled ? 'Stopped' : completed ? 'Complete' : 'Live (simulated)'}</Badge>}>
+          <SectionCard title="Trip timeline" icon={<Route />} action={<Badge tone={cancelled ? 'crit' : completed ? 'ok' : 'go'} dot>{cancelled ? 'Stopped' : completed ? 'Complete' : 'Live'}</Badge>}>
             <div aria-live="polite">
               <TrackingTimeline events={b.timeline} current={idx} descriptions={descriptions} cancelled={cancelled} />
             </div>
@@ -224,25 +212,6 @@ function RideTracker({ booking: b }: { booking: RideBooking }) {
         </div>
 
         <div className="min-w-0 space-y-6 lg:sticky lg:top-24 lg:self-start">
-          <section className="card overflow-hidden" aria-labelledby="ride-sim">
-            <div className="flex items-center justify-between gap-3 border-b border-line bg-surface-2/60 px-5 py-3">
-              <h2 id="ride-sim" className="flex items-center gap-2 text-sm font-bold text-ink-900"><Zap className="size-4 text-go-500" aria-hidden /> Trip simulator</h2>
-              <Badge tone="brand">Demo</Badge>
-            </div>
-            <div className="space-y-3 p-5">
-              <Button block onClick={next} disabled={!canAdvance} iconLeft={<SkipForward className="size-4" />}>
-                {completed ? 'Trip completed' : cancelled ? 'Trip cancelled' : 'Simulate next status'}
-              </Button>
-              <Toggle
-                checked={auto}
-                onChange={(v) => setAuto(v && canAdvance)}
-                label={<span className="inline-flex items-center gap-1.5">{auto ? <Pause className="size-3.5" aria-hidden /> : <Play className="size-3.5" aria-hidden />} Auto-play status</span>}
-                description="Moves the trip forward every few seconds."
-              />
-              <p className="text-xs text-muted">Statuses are generated in your browser for demonstration.</p>
-            </div>
-          </section>
-
           <DriverCard driver={b.driver} role="Driver" pendingText={idx === 0 ? 'Drivers are matched closer to your pickup time.' : 'Finding the closest available driver.'} />
 
           <SectionCard title="Share your trip" icon={<Share2 />}>
@@ -276,7 +245,7 @@ function RideTracker({ booking: b }: { booking: RideBooking }) {
             </div>
           </SectionCard>
 
-          <DemoNotice compact>Driver details, statuses and map position are simulated. No real driver is dispatched.</DemoNotice>
+          <InfoNote compact>Statuses update live as our dispatch team moves your trip along. The map shows trip progress, not GPS position.</InfoNote>
         </div>
       </div>
 
@@ -289,7 +258,7 @@ function RideTracker({ booking: b }: { booking: RideBooking }) {
       >
         <div className="space-y-4">
           <div role="alert" className="rounded-2xl border-2 border-crit/40 bg-crit-bg p-4 text-sm text-crit">
-            <p className="font-bold">This demo is NOT connected to emergency services.</p>
+            <p className="font-bold">DoorstepGo is not an emergency service.</p>
             <p className="mt-1 text-crit/90">If you are in immediate danger, call Nigeria's national emergency number <a href="tel:112" className="font-bold underline">112</a> directly.</p>
           </div>
           <ExternalButton href={`tel:${site.contact.emergencyLine.replace(/\s/g, '')}`} variant="danger" size="lg" block iconLeft={<Phone className="size-5" />}>
@@ -304,7 +273,7 @@ function RideTracker({ booking: b }: { booking: RideBooking }) {
             {b.driver && <KeyValue label="Driver">{b.driver.name} · {b.driver.plate}</KeyValue>}
             <KeyValue label="Route">{pickupLabel} → {dropLabel}</KeyValue>
           </dl>
-          <p className="text-xs text-muted">The safety line is a placeholder number for demonstration. In production it would route to a staffed safety desk and share your live trip details.</p>
+          <p className="text-xs text-muted">The safety line reaches the DoorstepGo team during operating hours. In an emergency, call 112 first.</p>
         </div>
       </Modal>
     </div>

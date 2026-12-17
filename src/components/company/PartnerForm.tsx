@@ -2,13 +2,13 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Bike, Building2, CarTaxiFront, CircleCheck, Mail, Phone, Send, Store, Truck, User } from 'lucide-react';
-import { Button, ButtonLink, ChoiceCard, DemoNotice, Input, Select, Textarea } from '@/components/ui';
+import { Button, ButtonLink, ChoiceCard, InfoNote, Input, Select, Textarea } from '@/components/ui';
 import { useForm } from '@/hooks';
 import { useToast } from '@/context/ToastContext';
 import { activeCities } from '@/config/locations';
 import { site } from '@/config/site';
 import { email, minLen, phone, required } from '@/utils/validation';
-import { makeReference, sleep } from '@/utils';
+import { supportService } from '@/services/api';
 import { CopyButton } from './shared';
 
 type PartnerType = 'rider' | 'driver' | 'fleet' | 'merchant';
@@ -45,11 +45,24 @@ export function PartnerForm() {
       return;
     }
     setSubmitting(true);
-    await sleep(900); // simulated request — no partner backend yet
-    const reference = makeReference('TK');
-    setDone({ reference, name: form.values.name.split(' ')[0], type });
-    setSubmitting(false);
-    toast({ title: 'Partner interest received (demo)', body: `Reference ${reference}` });
+    const v = form.values;
+    const label = partnerTypes.find((p) => p.value === v.partnerType)?.title ?? v.partnerType;
+    try {
+      const msg = await supportService.contact({
+        name: v.name.trim(),
+        email: v.email.trim(),
+        phone: v.phone.trim(),
+        category: 'partner',
+        subject: `Partner interest: ${label}`,
+        message: [`Type: ${label}`, `City: ${v.city}`, v.fleetSize && `Fleet size: ${v.fleetSize}`, v.message.trim() && `Notes: ${v.message.trim()}`].filter(Boolean).join('\n'),
+      });
+      setDone({ reference: msg.reference, name: v.name.split(' ')[0], type });
+      toast({ title: 'Partner interest received', body: `Reference ${msg.reference}` });
+    } catch (err) {
+      toast({ title: 'Not sent', body: err instanceof Error ? err.message : 'Please try again.', tone: 'error' });
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
@@ -62,7 +75,7 @@ export function PartnerForm() {
               <span className="absolute inset-0 animate-pulse-ring rounded-2xl ring-2 ring-ok" aria-hidden />
             </span>
             <div>
-              <h3 className="text-2xl font-bold text-ink-900">Thanks, {done.name} — we’ll be in touch.</h3>
+              <h3 className="font-headline text-2xl text-ink-900">Thanks, {done.name} — we’ll be in touch.</h3>
               <p className="mt-2 max-w-md text-text-2">
                 Our partnerships team reviews new interest weekly. Keep your reference handy if you contact {site.contact.partnersEmail}.
               </p>
@@ -74,7 +87,7 @@ export function PartnerForm() {
               </div>
               <CopyButton value={done.reference} />
             </div>
-            <DemoNotice compact>Demo only — this interest form is not sent anywhere yet. Partner onboarding and document checks will arrive in a later release.</DemoNotice>
+            <InfoNote compact>Our partnerships team will contact you within two business days to arrange onboarding and document checks.</InfoNote>
             <div className="flex flex-wrap gap-3">
               {done.type === 'merchant' && <ButtonLink to="/customers/merchants" variant="brand" iconRight={<ArrowRight className="size-4" />}>Explore merchant tools</ButtonLink>}
               <Button variant="outline" onClick={() => { form.reset(); setDone(null); }}>Submit another</Button>

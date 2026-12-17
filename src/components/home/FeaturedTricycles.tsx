@@ -79,7 +79,7 @@ export function FeaturedTricycles() {
               <AnimatePresence mode="wait" initial={false}>
                 <motion.div key={t.id} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }} className="absolute inset-x-0 bottom-0 p-6 sm:p-9">
                   {t.badge && <span className="rounded-full bg-go-sheen px-3 py-1 text-[11px] font-bold tracking-wider uppercase">{t.badge}</span>}
-                  <h3 className="mt-4 text-3xl font-bold sm:text-4xl">{t.name}</h3>
+                  <h3 className="font-headline mt-4 text-3xl sm:text-4xl">{t.name}</h3>
                   <p className="mt-2 max-w-lg text-[15px] leading-relaxed text-white/75">{t.description}</p>
                   <div className="mt-5 flex flex-wrap gap-2">
                     <span className="flex items-center gap-1.5 rounded-full bg-white/10 px-3 py-1.5 text-[13px] backdrop-blur"><Users className="size-4" aria-hidden /> {t.capacityLabel}</span>

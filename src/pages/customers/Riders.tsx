@@ -3,19 +3,18 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
   ArrowRight, Backpack, Banknote, Bell, Bike, BookOpen, Bus, CalendarClock, CarTaxiFront, Church, Clock, CreditCard, Gift, GraduationCap,
-  House, Landmark, MapPin, Navigation, Package, Phone, Repeat, Share2, ShieldCheck, ShoppingBasket, Smartphone, Star, Users, Wallet,
+  House, Landmark, MapPin, Navigation, Package, Phone, Repeat, Share2, ShieldCheck, ShoppingBasket, Smartphone, Users, Wallet,
 } from 'lucide-react';
 import { PageHero } from '@/components/layout/PageHero';
-import { Badge, ButtonLink, ExternalButton, Reveal, SectionHeading, Stars, TiltCard, Toggle, WhatsappGlyph } from '@/components/ui';
+import { Badge, ButtonLink, ExternalButton, Reveal, SectionHeading, TiltCard, Toggle, WhatsappGlyph } from '@/components/ui';
 import { usePageMeta } from '@/hooks';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
-import { testimonials } from '@/data/content';
 import { site } from '@/config/site';
 import { loyalty, paymentMethods, promoCodes } from '@/config/pricing';
 import { findTier } from '@/data/services';
 import type { PaymentMethodKind } from '@/types';
-import { cn, formatDate, naira } from '@/utils';
+import { cn, naira } from '@/utils';
 import { CopyButton, DemoChip, Orbs, SpeedLines, useHashScroll } from '@/components/company/shared';
 
 const everyday = [
@@ -175,7 +174,7 @@ function ScheduleDemo() {
       <p className="mt-4 rounded-xl border border-white/10 bg-ink-950/60 p-3 text-sm text-white/80" aria-live="polite"><CalendarClock className="mr-1.5 inline size-4 text-go-300" aria-hidden />{summary}</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <ButtonLink to="/booking" size="sm" variant="white">Schedule a real trip</ButtonLink>
-        <button type="button" disabled={!picked.length} onClick={() => toast({ title: 'Schedule preview saved (demo)', body: summary, tone: 'info' })} className="min-h-9 rounded-xl px-3 text-sm font-semibold text-white/80 underline-offset-4 hover:text-white hover:underline disabled:opacity-40">
+        <button type="button" disabled={!picked.length} onClick={() => toast({ title: 'Schedule preview', body: summary, tone: 'info' })} className="min-h-9 rounded-xl px-3 text-sm font-semibold text-white/80 underline-offset-4 hover:text-white hover:underline disabled:opacity-40">
           Save preview
         </button>
       </div>
@@ -308,7 +307,7 @@ export default function RidersPage() {
               <Reveal delay={0.1} className="mt-10"><ScheduleDemo /></Reveal>
             </div>
             <div id="safety" className="scroll-mt-20">
-              <SectionHeading dark eyebrow="Trip sharing & safety" title="Peace of mind, built in" subtitle="Safety tools are designed into every journey. These are interface previews — rider identity checks are not yet live in this demo." />
+              <SectionHeading dark eyebrow="Trip sharing & safety" title="Peace of mind, built in" subtitle="Safety tools are designed into every journey. These are interface previews of what you see on every trip." />
               <Reveal delay={0.1} className="mt-10 space-y-3">
                 <div className="glass-dark rounded-3xl p-5">
                   <div className="flex items-center gap-3">
@@ -317,7 +316,7 @@ export default function RidersPage() {
                       <p className="font-semibold">Share my trip</p>
                       <p className="text-sm text-white/60">Send live status to trusted contacts</p>
                     </div>
-                    <button type="button" role="switch" aria-checked={shareOn} aria-label="Share my trip automatically" onClick={() => { setShareOn(!shareOn); toast({ title: shareOn ? 'Auto-share turned off (demo)' : 'Auto-share turned on (demo)', tone: 'info' }); }} className={cn('relative h-7 w-12 shrink-0 rounded-full transition-colors', shareOn ? 'bg-ok' : 'bg-white/20')}>
+                    <button type="button" role="switch" aria-checked={shareOn} aria-label="Share my trip automatically" onClick={() => { setShareOn(!shareOn); toast({ title: shareOn ? 'Auto-share off (preview)' : 'Auto-share on (preview)', tone: 'info' }); }} className={cn('relative h-7 w-12 shrink-0 rounded-full transition-colors', shareOn ? 'bg-ok' : 'bg-white/20')}>
                       <motion.span layout className={cn('absolute top-1 size-5 rounded-full bg-white shadow', shareOn ? 'right-1' : 'left-1')} />
                     </button>
                   </div>
@@ -399,7 +398,7 @@ export default function RidersPage() {
       {/* ----------------------------------- payments */}
       <section className="bg-white py-20 lg:py-24">
         <div className="container-x">
-          <SectionHeading eyebrow="Payment options" title="Pay the way you already do" subtitle="Choose at checkout. Payments in this demonstration build are simulated — no money is charged." />
+          <SectionHeading eyebrow="Payment options" title="Pay the way you already do" subtitle="Pay on arrival with the method you already use. Online checkout is coming soon." />
           <ul className="mt-10 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             {paymentMethods.filter((p) => p.enabled).map((p, i) => {
               const I = payIcon[p.id] ?? CreditCard;
@@ -417,42 +416,13 @@ export default function RidersPage() {
         </div>
       </section>
 
-      {/* ----------------------------------- reviews */}
-      <section className="overflow-hidden py-20 lg:py-28">
-        <div className="container-x">
-          <SectionHeading eyebrow="Reviews" title="What riders tell us" action={<DemoChip>Sample reviews — demonstration content</DemoChip>} />
-        </div>
-        <div className="group relative mt-12 [mask-image:linear-gradient(to_right,transparent,black_6%,black_94%,transparent)]">
-          <div className="flex w-max animate-marquee gap-4 group-hover:[animation-play-state:paused] motion-reduce:w-auto motion-reduce:flex-wrap motion-reduce:px-4">
-            {[...testimonials, ...testimonials].map((t, i) => (
-              <figure key={`${t.id}-${i}`} aria-hidden={i >= testimonials.length || undefined} className={cn('flex w-[320px] shrink-0 flex-col rounded-3xl border border-line bg-white p-6 shadow-soft sm:w-[380px]', i >= testimonials.length && 'motion-reduce:hidden')}>
-                <div className="flex items-center justify-between">
-                  <Stars value={t.rating} />
-                  <span className="rounded-full bg-surface-2 px-2.5 py-0.5 text-[11px] font-semibold text-text-2">{t.service}</span>
-                </div>
-                <blockquote className="mt-4 flex-1 text-[15px] leading-relaxed text-text">“{t.quote}”</blockquote>
-                <figcaption className="mt-5 flex items-center gap-3">
-                  <img src={t.avatar} alt="" className="size-10 rounded-full bg-go-100" loading="lazy" />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-ink-900">{t.name}</span>
-                    <span className="block text-xs text-muted">{t.location} · {formatDate(t.date)}</span>
-                  </span>
-                  <Star className="size-4 fill-go-500 text-go-500" aria-hidden />
-                </figcaption>
-              </figure>
-            ))}
-          </div>
-        </div>
-        <p className="container-x mt-6 text-xs text-muted">Reviews shown are fictional demonstration content, not real customer feedback.</p>
-      </section>
-
       {/* ----------------------------------- CTA */}
       <section className="pb-20 lg:pb-28">
         <div className="container-x">
           <div className="noise relative isolate overflow-hidden rounded-[2rem] bg-ink-950 px-6 py-14 text-center text-white sm:px-12">
             <Orbs />
             <Navigation className="mx-auto size-10 text-go-400" aria-hidden />
-            <h2 className="mx-auto mt-5 max-w-2xl text-3xl font-bold sm:text-5xl">Your next trip is <span className="text-gradient-go">one tap</span> away.</h2>
+            <h2 className="font-headline mx-auto mt-5 max-w-2xl text-3xl sm:text-5xl">Your next trip is <span className="text-gradient-go">one tap</span> away.</h2>
             <p className="mx-auto mt-4 max-w-lg text-white/70">Create a free account to save places, track trips and start earning points.</p>
             <div className="mt-8 flex flex-wrap justify-center gap-3">
               <ButtonLink to="/register" size="lg" iconRight={<ArrowRight className="size-4" />}>Create free account</ButtonLink>

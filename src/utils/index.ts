@@ -57,8 +57,8 @@ export const nowTimePlus = (minutes: number) => {
 /* ---------- References & IDs ---------- */
 const ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const rand = (n: number) => Array.from({ length: n }, () => ALPHABET[Math.floor(Math.random() * ALPHABET.length)]).join('');
-/** Demonstration reference — e.g. DSG-RD-7KQ4-2M9P. Generated locally; not a real booking. */
-export const makeReference = (prefix: 'RD' | 'DL' | 'QT' | 'PY' | 'MC' | 'TK' = 'RD') => `DSG-${prefix}-${rand(4)}-${rand(4)}`;
+/** Booking reference — e.g. DSG-RD-7KQ4-2M9P. Uniqueness is enforced by the database. */
+export const makeReference = (prefix: 'RD' | 'DL' | 'QT' | 'PY' | 'MC' | 'TK' | 'MK' = 'RD') => `DSG-${prefix}-${rand(4)}-${rand(4)}`;
 export const uid = () => (typeof crypto !== 'undefined' && 'randomUUID' in crypto ? crypto.randomUUID() : `${Date.now()}-${rand(8)}`);
 export const deliveryCode = () => String(Math.floor(1000 + Math.random() * 9000));
 

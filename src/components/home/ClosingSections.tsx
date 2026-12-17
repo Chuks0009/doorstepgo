@@ -18,7 +18,7 @@ export function NewsletterBand() {
               <div className="flex gap-5">
                 <span className="hidden size-14 shrink-0 place-items-center rounded-2xl bg-brand-sheen text-white shadow-glow-brand sm:grid"><Mail className="size-6" aria-hidden /></span>
                 <div>
-                  <h2 id="news-title" className="text-2xl font-bold text-ink-900 sm:text-3xl">Get the good routes first.</h2>
+                  <h2 id="news-title" className="font-headline text-2xl text-ink-900 sm:text-3xl">Get the good routes first.</h2>
                   <p className="mt-2 text-text-2">New Awka areas, student promos and product updates from {site.name} — about once a month. No spam, unsubscribe anytime.</p>
                 </div>
               </div>
@@ -44,7 +44,7 @@ export function FinalCta() {
           <div className="max-w-2xl">
             <Reveal><span className="eyebrow-dark">Ready when you are</span></Reveal>
             <Reveal delay={0.05}>
-              <h2 id="cta-title" className="mt-5 text-4xl leading-[1.05] font-extrabold text-balance sm:text-5xl lg:text-6xl">
+              <h2 id="cta-title" className="font-headline mt-5 text-4xl leading-[1.12] text-balance sm:text-5xl lg:text-6xl">
                 Your doorstep is <span className="text-gradient-go">the starting line.</span>
               </h2>
             </Reveal>

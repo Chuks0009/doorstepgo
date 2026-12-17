@@ -186,7 +186,7 @@ export default function DeliveryServices() {
           <div className="grid items-start gap-12 lg:grid-cols-[1fr_1.1fr]">
             <div className="relative lg:sticky lg:top-28">
               <span className="eyebrow-dark"><ShoppingBasket className="size-3.5" aria-hidden /> Market pickup</span>
-              <h2 className="mt-5 text-3xl leading-[1.08] font-extrabold text-balance sm:text-4xl lg:text-5xl">Skip the market. <span className="text-gradient-go">Keep the bargain.</span></h2>
+              <h2 className="font-headline mt-5 text-3xl leading-[1.12] text-balance sm:text-4xl lg:text-5xl">Skip the market. <span className="text-gradient-go">Keep the bargain.</span></h2>
               <p className="mt-4 max-w-lg text-white/70 sm:text-lg">Our riders go to the market for you — collecting goods you’ve paid for, meeting your trusted seller, or shopping from your list.</p>
               <div className="relative mt-8 grid grid-cols-5 grid-rows-2 gap-3">
                 <SmartImage src={img(images.market[0].src, 800)} alt={images.market[0].alt} className="col-span-3 row-span-2 aspect-[4/5] rounded-2xl" />
@@ -250,7 +250,7 @@ export default function DeliveryServices() {
           <div className="flex flex-col gap-6 md:flex-row md:items-end md:justify-between">
             <div>
               <span className="eyebrow-dark"><Radar className="size-3.5" aria-hidden /> Tracking</span>
-              <h2 className="mt-4 text-3xl font-extrabold sm:text-4xl">Seven stages. Always in the loop.</h2>
+              <h2 className="font-headline mt-4 text-3xl sm:text-4xl">Seven stages. Always in the loop.</h2>
               <p className="mt-3 max-w-xl text-white/65">Follow every delivery from booking to doorstep with your reference number. (Sample animation.)</p>
             </div>
             <ButtonLink to="/track-delivery" variant="white" size="lg" iconRight={<ArrowRight className="size-5" aria-hidden />}>Track a delivery</ButtonLink>
@@ -318,7 +318,7 @@ export default function DeliveryServices() {
 
       {/* Estimator */}
       <section id="estimator" className="container-x scroll-mt-24 py-16 sm:py-24">
-        <SectionHeading eyebrow="Price estimator" title="Estimate your delivery fee." subtitle="Choose route, size, speed and extras for an itemised estimate (demonstration rates)." action={<span className="flex items-center gap-2 text-sm font-semibold text-text-2"><Calculator className="size-4 text-go-500" aria-hidden /> Updates as you go</span>} />
+        <SectionHeading eyebrow="Price estimator" title="Estimate your delivery fee." subtitle="Choose route, size, speed and extras for an itemised estimate (current rates)." action={<span className="flex items-center gap-2 text-sm font-semibold text-text-2"><Calculator className="size-4 text-go-500" aria-hidden /> Updates as you go</span>} />
         <div className="mt-10"><DeliveryEstimator /></div>
       </section>
 
@@ -332,7 +332,7 @@ export default function DeliveryServices() {
             </div>
             <div className="p-8 sm:p-10">
               <span className="eyebrow"><Building2 className="size-3.5" aria-hidden /> Business & bulk</span>
-              <h2 className="mt-4 text-3xl font-extrabold text-ink-900">Deliveries for merchants & businesses</h2>
+              <h2 className="font-headline mt-4 text-3xl text-ink-900">Deliveries for merchants & businesses</h2>
               <ul className="mt-5 grid gap-2 text-sm text-text-2 sm:grid-cols-2">
                 {['Bulk & multi-drop routes', 'Scheduled daily pickups', 'Multiple pickup locations', 'Monthly invoicing', 'Proof of delivery on every drop', 'Dedicated account support'].map((x) => (
                   <li key={x} className="flex items-center gap-2"><span className="size-1.5 rounded-full bg-go-500" aria-hidden /> {x}</li>

@@ -1,8 +1,8 @@
 /* Shared building blocks for the customer dashboard pages. */
 import { useId, useState, type ReactNode } from 'react';
 import {
-  BadgeCheck, Bell, Bike, Bus, CarTaxiFront, Check, CircleX, Copy, CopyCheck, CreditCard, Gift, MessageSquareText, Package, PackageCheck,
-  Phone, Navigation, MapPin, Megaphone, Star, Truck, UserRound, CalendarCheck, Flag, type LucideIcon,
+  Bell, Bike, Bus, CarTaxiFront, Check, CircleX, Copy, CopyCheck, CreditCard, Gift, MessageSquareText, Package, PackageCheck,
+  Phone, Navigation, MapPin, Megaphone, Truck, UserRound, CalendarCheck, Flag, type LucideIcon,
 } from 'lucide-react';
 import { Avatar, Button, Modal, Select, Textarea } from '@/components/ui';
 import { useToast } from '@/context/ToastContext';
@@ -227,16 +227,15 @@ export function PersonCard({ person, role = 'Driver', dark }: { person?: Driver;
       <div className="min-w-0 flex-1">
         <p className={cn('flex items-center gap-1.5 font-semibold', dark ? 'text-white' : 'text-ink-900')}>
           {person.name}
-          {person.verifiedDemo && <BadgeCheck className="size-4 text-brand-400" aria-label="Profile checked (demo)" />}
         </p>
         <p className={cn('flex items-center gap-1 text-[13px]', dark ? 'text-white/60' : 'text-text-2')}>
-          <Star className="size-3.5 fill-go-500 text-go-500" aria-hidden /> {person.rating} · {person.trips.toLocaleString()} trips · {role}
+          {role}
         </p>
-        <p className={cn('mt-0.5 truncate text-[13px]', dark ? 'text-white/50' : 'text-muted')}>{person.vehicle} · <span className="font-mono font-semibold">{person.plate}</span></p>
+        <p className={cn('mt-0.5 truncate text-[13px]', dark ? 'text-white/50' : 'text-muted')}>{person.vehicle}{person.plate && <> · <span className="font-mono font-semibold">{person.plate}</span></>}</p>
       </div>
       <div className="flex gap-2">
-        <a href={`tel:${person.phone.replace(/\s/g, '')}`} className={cn('grid size-11 place-items-center rounded-xl transition', dark ? 'bg-white/10 text-white hover:bg-white/20' : 'bg-white text-ink-900 shadow-soft hover:text-brand-700')} aria-label={`Call ${person.name} (demo number)`}><Phone className="size-[18px]" /></a>
-        <a href={`sms:${person.phone.replace(/\s/g, '')}`} className={cn('grid size-11 place-items-center rounded-xl transition', dark ? 'bg-white/10 text-white hover:bg-white/20' : 'bg-white text-ink-900 shadow-soft hover:text-brand-700')} aria-label={`Message ${person.name} (demo number)`}><MessageSquareText className="size-[18px]" /></a>
+        <a href={`tel:${person.phone.replace(/\s/g, '')}`} className={cn('grid size-11 place-items-center rounded-xl transition', dark ? 'bg-white/10 text-white hover:bg-white/20' : 'bg-white text-ink-900 shadow-soft hover:text-brand-700')} aria-label={`Call ${person.name}`}><Phone className="size-[18px]" /></a>
+        <a href={`sms:${person.phone.replace(/\s/g, '')}`} className={cn('grid size-11 place-items-center rounded-xl transition', dark ? 'bg-white/10 text-white hover:bg-white/20' : 'bg-white text-ink-900 shadow-soft hover:text-brand-700')} aria-label={`Message ${person.name}`}><MessageSquareText className="size-[18px]" /></a>
       </div>
     </div>
   );
@@ -294,7 +293,7 @@ table{width:100%;border-collapse:collapse;margin-top:16px} td{padding:10px 0;bor
 <h1>${esc(opts.heading)}</h1><p class="muted">${esc(title)}</p>
 <table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}
 ${opts.total ? `<tr class="total"><td>Total</td><td>${esc(opts.total)}</td></tr>` : ''}</table>
-<div class="note">${esc(opts.note ?? 'Demonstration receipt — simulated payment. No real money was charged.')}</div>
+<div class="note">${esc(opts.note ?? 'Thank you for riding with DoorstepGo. Keep this receipt for your records.')}</div>
 <script>window.onload=function(){window.focus();window.print();}</script>
 </body></html>`);
   w.document.close();
@@ -334,9 +333,15 @@ export function ReportProblemModal({ open, onClose, reference, kind = 'ride', re
     setErr(e);
     if (e.ref || e.details) return;
     setBusy(true);
-    const t = await supportService.complaint({ reference: reference ?? ref, category: problemCategories.find((c) => c.value === category)?.label ?? category, details: details.trim() });
-    setBusy(false);
-    toast({ title: `Ticket ${t.ticket} opened`, body: 'Our support team will respond shortly (demo).' });
+    try {
+      const t = await supportService.complaint({ reference: reference ?? ref, category: problemCategories.find((c) => c.value === category)?.label ?? category, details: details.trim() });
+      toast({ title: `Ticket ${t.ticket} opened`, body: 'Our support team will respond shortly. Replies appear in your notifications.' });
+    } catch (error) {
+      toast({ title: 'Could not submit', body: error instanceof Error ? error.message : 'Please try again.', tone: 'error' });
+      return;
+    } finally {
+      setBusy(false);
+    }
     setDetails('');
     onClose();
   };
@@ -346,7 +351,7 @@ export function ReportProblemModal({ open, onClose, reference, kind = 'ride', re
         {!reference && references && <Select label="Booking" required value={ref} onChange={(e) => setRef(e.target.value)} placeholder="Select a booking" options={references} error={err.ref} />}
         <Select label="What happened?" required value={category} onChange={(e) => setCategory(e.target.value)} options={problemCategories.filter((c) => kind === 'delivery' || !['missing', 'delayed', 'damaged'].includes(c.value))} />
         <Textarea label="Details" required value={details} onChange={(e) => setDetails(e.target.value)} placeholder="Include times, locations and anything that helps us investigate." error={err.details} maxLength={800} hint={`${details.length}/800`} />
-        <p className="text-[13px] text-muted">For urgent safety issues, call support immediately. This demo does not connect to emergency services.</p>
+        <p className="text-[13px] text-muted">For urgent safety issues, call support immediately. DoorstepGo is not an emergency service — in danger, call 112.</p>
       </div>
     </Modal>
   );

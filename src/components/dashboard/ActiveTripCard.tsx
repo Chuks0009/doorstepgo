@@ -1,8 +1,6 @@
-import { useState } from 'react';
 import { ArrowUpRight, Clock, Radio } from 'lucide-react';
 import { ButtonLink, StatusBadge } from '@/components/ui';
-import { useInterval } from '@/hooks';
-import { deliveryStages } from '@/data/seed';
+import { deliveryStages } from '@/config/stages';
 import type { DeliveryBooking, RideBooking } from '@/types';
 import { cn } from '@/utils';
 import { KindIcon, MiniRoute, PersonCard, RouteStack, categoryName, tierName } from './shared';
@@ -27,8 +25,6 @@ function deliveryInfo(d: DeliveryBooking) {
 
 /** Dark "live" hero card for an in-progress ride or delivery. */
 export function ActiveTripCard(props: Props) {
-  const [secs, setSecs] = useState(2);
-  useInterval(() => setSecs((s) => (s >= 14 ? 1 : s + 1)), 1000);
   const isRide = !!props.ride;
   const b = props.ride;
   const d = props.delivery;
@@ -57,7 +53,7 @@ export function ActiveTripCard(props: Props) {
           <div className="mt-4 flex items-center gap-3">
             <KindIcon kind={isRide ? b!.kind : 'delivery'} className="bg-white/10 text-white ring-white/15" />
             <div className="min-w-0">
-              <h2 className="text-xl leading-tight font-bold sm:text-2xl">{headline}</h2>
+              <h2 className="font-headline text-xl leading-[1.15] sm:text-2xl">{headline}</h2>
               <p className="truncate text-sm text-white/60">{isRide ? tierName(b!.tierId) : categoryName(d!.categoryId)} · <span className="font-mono">{ref}</span></p>
             </div>
           </div>
@@ -67,7 +63,7 @@ export function ActiveTripCard(props: Props) {
               <p className="flex items-center gap-2 font-display text-3xl font-extrabold"><Clock className="size-6 text-go-400" aria-hidden /> {eta.split(' ')[0]}</p>
               <p className="text-[13px] text-white/60">{eta.split(' ').slice(1).join(' ')}</p>
             </div>
-            <p className="flex items-center gap-1.5 pb-1 text-xs text-white/45" aria-live="off"><Radio className="size-3.5" aria-hidden /> Simulated · updated {secs}s ago</p>
+            <p className="flex items-center gap-1.5 pb-1 text-xs text-white/45" aria-live="off"><Radio className="size-3.5" aria-hidden /> Updates automatically</p>
           </div>
           <div className="mt-5"><RouteStack from={(b ?? d)!.pickup} to={(b ?? d)!.dropoff} compact dark /></div>
         </div>

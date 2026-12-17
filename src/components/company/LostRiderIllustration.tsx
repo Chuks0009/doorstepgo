@@ -41,7 +41,7 @@ export function LostRiderIllustration({ className }: { className?: string }) {
       <g transform="translate(380 70)">
         <motion.g animate={{ y: [0, -6, 0] }} transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}>
           <path d="M0 -34 C -14 -34, -20 -22, -20 -16 C -20 -2, 0 10, 0 10 C 0 10, 20 -2, 20 -16 C 20 -22, 14 -34, 0 -34 Z" fill="#FF6A13" />
-          <text x="0" y="-12" textAnchor="middle" fontSize="16" fontWeight="800" fill="#fff" fontFamily="Sora, sans-serif">?</text>
+          <text x="0" y="-12" textAnchor="middle" fontSize="16" fill="#fff" fontFamily="Boldonse, sans-serif">?</text>
         </motion.g>
         <ellipse cx="0" cy="12" rx="10" ry="3" fill="#000" opacity="0.3" />
       </g>
@@ -72,8 +72,8 @@ export function LostRiderIllustration({ className }: { className?: string }) {
           <path d="M54 22 L68 22" stroke="#0f1f55" strokeWidth="5" strokeLinecap="round" />
         </g>
         {/* confused bubbles */}
-        <motion.text x="18" y="-58" fontSize="22" fontWeight="800" fill="#fff" fontFamily="Sora, sans-serif" animate={{ opacity: [0, 1, 0], y: [-50, -64, -70] }} transition={{ duration: 2.4, repeat: Infinity }}>?</motion.text>
-        <motion.text x="-2" y="-50" fontSize="16" fontWeight="800" fill="#FF9A2E" fontFamily="Sora, sans-serif" animate={{ opacity: [0, 1, 0], y: [-42, -56, -62] }} transition={{ duration: 2.4, repeat: Infinity, delay: 0.8 }}>?</motion.text>
+        <motion.text x="18" y="-58" fontSize="22" fill="#fff" fontFamily="Boldonse, sans-serif" animate={{ opacity: [0, 1, 0], y: [-50, -64, -70] }} transition={{ duration: 2.4, repeat: Infinity }}>?</motion.text>
+        <motion.text x="-2" y="-50" fontSize="16" fill="#FF9A2E" fontFamily="Boldonse, sans-serif" fontWeight="400" animate={{ opacity: [0, 1, 0], y: [-42, -56, -62] }} transition={{ duration: 2.4, repeat: Infinity, delay: 0.8 }}>?</motion.text>
       </motion.g>
 
       {/* compass */}

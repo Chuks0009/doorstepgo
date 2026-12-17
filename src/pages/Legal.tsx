@@ -88,7 +88,7 @@ function DocView({ doc }: { doc: LegalDoc }) {
               {doc.sections.map((s, i) => (
                 <div key={s.id}>
                   <section id={s.id} className={cn('scroll-mt-24', i > 0 && 'mt-8 border-t border-line pt-8')}>
-                    <h2 className="flex items-baseline gap-3 text-xl font-bold text-ink-900 sm:text-2xl">
+                    <h2 className="font-display flex items-baseline gap-3 text-xl font-bold text-ink-900 sm:text-2xl">
                       <span className="font-display text-sm font-bold text-go-500 tabular-nums">{String(i + 1).padStart(2, '0')}</span>{s.heading}
                     </h2>
                     {s.body.map((p, j) => <p key={j} className="mt-3 leading-relaxed text-text-2">{p}</p>)}

@@ -42,7 +42,7 @@ export default function NotFoundPage() {
       <div className="container-x grid min-h-[100dvh] items-center gap-10 pt-[calc(72px+3rem)] pb-20 lg:grid-cols-2 lg:pt-[calc(72px+2rem)]">
         <div className="order-2 lg:order-1">
           <motion.p initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} className="eyebrow-dark">Error 404 · Route not found</motion.p>
-          <motion.h1 initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className="mt-5 text-4xl leading-[1.05] font-extrabold text-balance sm:text-5xl lg:text-6xl">
+          <motion.h1 initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.08, duration: 0.8, ease: [0.16, 1, 0.3, 1] }} className="font-headline mt-5 text-4xl leading-[1.12] text-balance sm:text-5xl lg:text-6xl">
             Our rider took a <span className="text-gradient-go">wrong turn</span>.
           </motion.h1>
           <motion.p initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.16 }} className="mt-5 max-w-lg text-lg text-white/70">

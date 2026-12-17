@@ -8,7 +8,7 @@ import { usePageMeta, useDebounced } from '@/hooks';
 import { useDeliveries } from '@/hooks/useData';
 import { junctionLabel } from '@/config/locations';
 import { deliveryCategories, findDeliveryCategory } from '@/data/services';
-import { deliveryStages } from '@/data/seed';
+import { deliveryStages } from '@/config/stages';
 import type { DeliveryBooking } from '@/types';
 import { cn, formatDate, formatTime, naira } from '@/utils';
 

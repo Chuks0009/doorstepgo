@@ -5,7 +5,7 @@ import {
   ArrowRight, ArrowUpRight, Building, Clock, Handshake, Headset, LifeBuoy, Mail, MessageSquareText, Phone, SearchCheck, ShieldCheck, Sparkles,
 } from 'lucide-react';
 import { PageHero } from '@/components/layout/PageHero';
-import { AccordionItem, Badge, ButtonLink, DemoNotice, ExternalButton, Reveal, SectionHeading, socialGlyphs, WhatsappGlyph } from '@/components/ui';
+import { AccordionItem, Badge, ButtonLink, InfoNote, ExternalButton, Reveal, SectionHeading, socialGlyphs, WhatsappGlyph } from '@/components/ui';
 import { ContactForm, enquiryCategories } from '@/components/support/ContactForm';
 import { ComplaintForm } from '@/components/support/ComplaintForm';
 import { FeedbackWidget } from '@/components/support/FeedbackWidget';
@@ -107,7 +107,7 @@ export default function ContactPage() {
                 </li>
               ))}
             </ul>
-            <p className="mt-4 text-[11px] text-white/45">Response times are demonstration targets.</p>
+            <p className="mt-4 text-[11px] text-white/45">Response times are targets during operating hours.</p>
           </div>
         }
       />
@@ -136,7 +136,7 @@ export default function ContactPage() {
               <div className="grid-lines absolute inset-0 -z-10 opacity-50" aria-hidden />
               <div>
                 <span className="grid size-12 place-items-center rounded-2xl bg-white/10 text-go-300"><Phone className="size-5" aria-hidden /></span>
-                <h3 className="mt-5 text-2xl font-bold">Call our support line</h3>
+                <h3 className="font-headline mt-5 text-2xl">Call our support line</h3>
                 <p className="mt-1 text-white/65">{site.supportNote}</p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
@@ -149,7 +149,7 @@ export default function ContactPage() {
                 {[80, 55, 95, 40].map((w, i) => <span key={i} className="ml-auto h-1 animate-speed rounded-full bg-gradient-to-l from-white to-transparent" style={{ width: `${w}%`, animationDelay: `${i * 0.3}s` }} />)}
               </div>
               <WhatsappGlyph className="size-11" />
-              <h3 className="mt-4 max-w-md text-2xl font-bold sm:text-3xl">The fastest way to reach us is WhatsApp.</h3>
+              <h3 className="font-headline mt-4 max-w-md text-2xl sm:text-3xl">The fastest way to reach us is WhatsApp.</h3>
               <p className="mt-2 max-w-md text-white/85">Send your booking reference and a quick note — we'll pick it up from there.</p>
               <div className="mt-6 flex flex-wrap items-center gap-3">
                 <ExternalButton href={whatsappLink()} target="_blank" rel="noopener noreferrer" variant="white" size="lg" iconRight={<ArrowRight className="size-4" />}>Start a WhatsApp chat</ExternalButton>
@@ -165,7 +165,7 @@ export default function ContactPage() {
         <div className="container-x grid gap-10 lg:grid-cols-[1.45fr_1fr] lg:gap-12">
           <div>
             <span className="eyebrow">Send a message</span>
-            <h2 id="form-title" className="mt-4 text-3xl font-bold text-ink-900 sm:text-4xl">Tell us how we can help</h2>
+            <h2 id="form-title" className="font-headline mt-4 text-3xl text-ink-900 sm:text-4xl">Tell us how we can help</h2>
             <p className="mt-3 text-text-2">Pick an enquiry type so your message lands with the right team. You'll get a ticket reference straight away.</p>
             <div className="card mt-8 p-5 sm:p-8">
               <ContactForm key={`${topic}|${subject}`} initialCategory={topicToCategory[topic] ?? ''} initialSubject={subject} />
@@ -250,7 +250,7 @@ export default function ContactPage() {
         <div className="container-x grid gap-10 lg:grid-cols-[1fr_1.35fr] lg:gap-14">
           <div>
             <span className="eyebrow">Complaints</span>
-            <h2 id="complaint-title" className="mt-4 text-3xl font-bold text-ink-900 sm:text-4xl">Something went wrong? We'll make it right.</h2>
+            <h2 id="complaint-title" className="font-headline mt-4 text-3xl text-ink-900 sm:text-4xl">Something went wrong? We'll make it right.</h2>
             <p className="mt-3 text-text-2">Every complaint is reviewed by a support lead and tracked to resolution. Include your booking reference so we can see the full trip history.</p>
             <ol className="mt-8 space-y-5">
               {[
@@ -267,7 +267,7 @@ export default function ContactPage() {
                 </motion.li>
               ))}
             </ol>
-            <DemoNotice compact className="mt-8">Safety emergency? This demo is not connected to emergency services — call 112.</DemoNotice>
+            <InfoNote compact className="mt-8">Safety emergency? DoorstepGo is not an emergency service — call 112 first.</InfoNote>
           </div>
           <div className="card relative overflow-hidden p-5 sm:p-8">
             <span className="absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-brand-500 via-go-500 to-amber-glow" aria-hidden />
@@ -281,7 +281,7 @@ export default function ContactPage() {
         <div className="container-x grid gap-10 lg:grid-cols-[1fr_1.5fr]">
           <div>
             <span className="eyebrow">Quick answers</span>
-            <h2 id="faq-teaser" className="mt-4 text-3xl font-bold text-ink-900 sm:text-4xl">Most questions are answered in seconds</h2>
+            <h2 id="faq-teaser" className="font-headline mt-4 text-3xl text-ink-900 sm:text-4xl">Most questions are answered in seconds</h2>
             <p className="mt-3 text-text-2">Browse {faqs.length}+ answers on booking, tracking, payments, cancellations and partnering.</p>
             <ButtonLink to="/faq" variant="ink" size="lg" className="mt-6" iconRight={<ArrowRight className="size-4" />}>Visit the help centre</ButtonLink>
           </div>

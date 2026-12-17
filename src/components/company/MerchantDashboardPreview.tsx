@@ -1,4 +1,4 @@
-/* Interactive (but simulated) merchant console preview. All figures are illustrative. */
+/* Interactive merchant console preview on the marketing page. Figures are sample values. */
 import { useMemo, useState } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { Bell, CircleCheck, FileSpreadsheet, LayoutDashboard, Package, Search, Store, TrendingUp, Truck, Upload } from 'lucide-react';
@@ -141,7 +141,7 @@ function BulkUpload() {
         window.clearInterval(id);
         setProgress(100);
         setState('done');
-        toast({ title: 'Sample sheet parsed (demo)', body: '24 drops ready for review — nothing was booked.' });
+        toast({ title: 'Sample sheet parsed', body: '24 drops ready for review — nothing was booked.' });
       } else setProgress(p);
     }, 220);
   };
@@ -164,7 +164,7 @@ function BulkUpload() {
         className="mt-4 inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-ink-900 px-3 text-sm font-semibold text-white transition hover:bg-ink-800 disabled:opacity-60"
       >
         <Upload className="size-4" aria-hidden />
-        {state === 'idle' ? 'Try a sample upload' : state === 'uploading' ? `Parsing… ${Math.round(progress)}%` : 'Reset demo'}
+        {state === 'idle' ? 'Try a sample upload' : state === 'uploading' ? `Parsing… ${Math.round(progress)}%` : 'Reset preview'}
       </button>
     </div>
   );

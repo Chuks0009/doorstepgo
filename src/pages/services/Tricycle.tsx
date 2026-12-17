@@ -142,7 +142,7 @@ export default function TricyclePage() {
             <AnimatePresence mode="wait">
               <motion.div key={active.id} initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -10 }} transition={{ duration: 0.4, delay: 0.1 }} className="relative flex h-full min-h-[520px] flex-col justify-end p-6 sm:p-10">
                 <div className="flex flex-wrap gap-2">{active.badge && <Badge tone="go">{active.badge}</Badge>}<Badge tone="ink">{active.capacityLabel}</Badge></div>
-                <h3 className="mt-3 text-3xl font-extrabold sm:text-4xl">{active.name}</h3>
+                <h3 className="font-headline mt-3 text-3xl sm:text-4xl">{active.name}</h3>
                 <p className="mt-2 max-w-xl text-white/75">{active.description}</p>
                 <dl className="mt-6 grid max-w-xl grid-cols-3 gap-2">
                   {[
@@ -214,7 +214,7 @@ export default function TricyclePage() {
 
       {/* Estimator */}
       <section id="estimator" className="container-x scroll-mt-24 py-16 sm:py-24">
-        <SectionHeading eyebrow="Fare estimator" title="Estimate a tricycle fare." subtitle="Extra passengers, round trips and time of day are all reflected in the estimate (demonstration rates)." action={<ButtonLink to="#compare" variant="outline" iconLeft={<Calculator className="size-4" aria-hidden />}>Back to comparison</ButtonLink>} />
+        <SectionHeading eyebrow="Fare estimator" title="Estimate a tricycle fare." subtitle="Extra passengers, round trips and time of day are all reflected in the estimate (current rates)." action={<ButtonLink to="#compare" variant="outline" iconLeft={<Calculator className="size-4" aria-hidden />}>Back to comparison</ButtonLink>} />
         <div className="mt-10"><FareEstimator tiers={tricycleTiers} /></div>
       </section>
 

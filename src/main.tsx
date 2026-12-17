@@ -6,9 +6,6 @@ import './index.css';
 import AppRoutes from '@/routes/AppRoutes';
 import { AuthProvider } from '@/context/AuthContext';
 import { ToastProvider } from '@/context/ToastContext';
-import { ensureSeed } from '@/services/api';
-
-ensureSeed();
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

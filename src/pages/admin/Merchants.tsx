@@ -6,10 +6,9 @@ import { AdminHeader, DrawerSection, Kv, Menu, MiniSelect, SearchField, Th, View
 import { Meter } from '@/components/admin/charts';
 import { customerWhatsapp, fmtInt, telHref } from '@/components/admin/data';
 import { useMerchants } from '@/hooks/useData';
-import { usePageMeta, useStore } from '@/hooks';
+import { usePageMeta } from '@/hooks';
 import { useToast } from '@/context/ToastContext';
 import { merchantService } from '@/services/api';
-import { storage } from '@/services/storage';
 import { site } from '@/config/site';
 import { activeCities, cityName } from '@/config/locations';
 import { cn, formatDate, timeAgo } from '@/utils';
@@ -22,16 +21,14 @@ const STAGES: { key: MStatus; label: string; hint: string; accent: string }[] = 
   { key: 'paused', label: 'Paused', hint: 'Temporarily inactive', accent: '#7f8aa8' },
 ];
 const CHECKLIST = [
-  { key: 'kyc', label: 'Business registration (CAC) received', hint: 'Document review is a future workflow — demo checkbox only.' },
+  { key: 'kyc', label: 'Business registration (CAC) received', hint: 'Check the certificate in person or by email.' },
   { key: 'contact', label: 'Primary contact verified by phone' },
   { key: 'pickup', label: 'Pickup locations & hours captured' },
   { key: 'pricing', label: 'Pricing tier agreed' },
-  { key: 'settlement', label: 'Settlement details on file (demo)', hint: 'No real bank details are collected in this demo.' },
+  { key: 'settlement', label: 'Settlement details agreed', hint: 'Confirm how and when the merchant collects payment for orders.' },
   { key: 'test', label: 'First test delivery completed' },
   { key: 'training', label: 'Merchant dashboard walkthrough' },
 ];
-const CHECK_KEY = 'admin-merchant-checklist';
-const readChecks = () => storage.get<Record<string, string[]>>(CHECK_KEY, {});
 
 const volumeOf = (v: string) => {
   const nums = v.match(/\d+/g)?.map(Number) ?? [];
@@ -42,7 +39,6 @@ const volumeOf = (v: string) => {
 export default function MerchantsPage() {
   usePageMeta('Merchants');
   const merchants = useMerchants();
-  const checks = useStore(CHECK_KEY, readChecks);
   const toast = useToast();
   const [view, setView] = useState<'pipeline' | 'table'>('pipeline');
   const [q, setQ] = useState('');
@@ -60,11 +56,11 @@ export default function MerchantsPage() {
   const setStatus = (m: Merchant, status: MStatus) => {
     if (m.status === status) return;
     merchantService.update(m.id, { status });
-    toast({ title: `${m.businessName} → ${STAGES.find((s) => s.key === status)?.label}`, body: 'Merchant status updated (demo).' });
+    toast({ title: `${m.businessName} → ${STAGES.find((s) => s.key === status)?.label}`, body: 'Merchant status updated.' });
   };
   const nextOf = (s: MStatus): MStatus | null => (s === 'lead' ? 'onboarding' : s === 'onboarding' ? 'active' : null);
   const sel = merchants.find((m) => m.id === selId) ?? null;
-  const progress = (id: string) => Math.round(((checks[id]?.length ?? 0) / CHECKLIST.length) * 100);
+  const progress = (id: string) => Math.round(((merchants.find((m) => m.id === id)?.checklist?.length ?? 0) / CHECKLIST.length) * 100);
 
   const actions = (m: Merchant) => [
     { label: 'Open details', onSelect: () => setSelId(m.id) },
@@ -226,18 +222,18 @@ export default function MerchantsPage() {
               <Meter value={progress(sel.id)} label="Onboarding progress" className="mb-3" />
               <ul className="space-y-1">
                 {CHECKLIST.map((c) => {
-                  const done = checks[sel.id]?.includes(c.key) ?? false;
+                  const done = sel.checklist?.includes(c.key) ?? false;
                   return (
                     <li key={c.key}>
                       <label className="flex cursor-pointer items-start gap-2.5 rounded-lg p-2 hover:bg-surface-2">
                         <input
                           type="checkbox"
                           checked={done}
-                          onChange={(e) => storage.update<Record<string, string[]>>(CHECK_KEY, {}, (p) => {
-                            const cur = new Set(p[sel.id] ?? []);
+                          onChange={(e) => {
+                            const cur = new Set(sel.checklist ?? []);
                             if (e.target.checked) cur.add(c.key); else cur.delete(c.key);
-                            return { ...p, [sel.id]: [...cur] };
-                          })}
+                            merchantService.update(sel.id, { checklist: [...cur] });
+                          }}
                           className="mt-0.5 size-4 accent-brand-600"
                         />
                         <span>

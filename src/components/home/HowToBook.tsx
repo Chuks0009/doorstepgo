@@ -167,7 +167,7 @@ function ScreenFare({ total, lines, service }: { total: number; lines: { label: 
         ))}
       </div>
       <div className="rounded-xl bg-go-sheen py-3 text-center text-sm font-bold text-white shadow-glow-go">Confirm booking</div>
-      <p className="text-center text-[10px] text-muted">Demo — no real payment is taken</p>
+      <p className="text-center text-[10px] text-muted">Pay on arrival · cash, transfer or POS</p>
     </div>
   );
 }

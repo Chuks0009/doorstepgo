@@ -1,11 +1,12 @@
 /* =====================================================================
-   Local demo persistence.
-   A tiny namespaced key/value store over localStorage with change events,
-   so mock services can persist demo data and React hooks can subscribe.
-   Swap the mock services for HTTP clients later; components won't change.
+   Client-side store with change events.
+   · Persisted keys (cart, drafts, recent locations) live in localStorage.
+   · Live keys (bookings, deliveries, notifications…) are held in memory only:
+     they are loaded from the backend and kept fresh by realtime updates
+     (see services/live.ts), so nothing server-owned is cached on the device.
    ===================================================================== */
 
-const NS = 'dsg:v2:'; // bumped when seed data changes (v2 = Awka launch)
+const NS = 'dsg:v3:'; // v3 = real backend; older keys held demo data
 type Listener = () => void;
 const listeners = new Map<string, Set<Listener>>();
 const memory = new Map<string, string>(); // fallback when storage is blocked
@@ -58,9 +59,10 @@ export const storage = {
     rawSet(key, null);
     emit(key);
   },
-  /** Seed a key once (first visit) — never overwrites existing data. */
-  seed<T>(key: string, value: T) {
-    if (rawGet(key) == null && !cache.has(key)) storage.set(key, value);
+  /** Hold a value in memory only (never written to localStorage). */
+  setMemory<T>(key: string, value: T) {
+    cache.set(key, value);
+    emit(key);
   },
   subscribe(key: string, fn: Listener) {
     if (!listeners.has(key)) listeners.set(key, new Set());
@@ -97,8 +99,7 @@ if (typeof window !== 'undefined') {
 }
 
 export const KEYS = {
-  session: 'session',
-  users: 'users',
+  profile: 'profile',
   bookings: 'bookings',
   deliveries: 'deliveries',
   quotes: 'quotes',
@@ -106,8 +107,21 @@ export const KEYS = {
   notifications: 'notifications',
   merchants: 'merchants',
   messages: 'contact-messages',
-  newsletter: 'newsletter',
   complaints: 'complaints',
+  drivers: 'drivers',
   recentLocations: 'recent-locations',
+  marketOrders: 'market-orders',
+  marketCart: 'market-cart',
   draft: (name: string) => `draft:${name}`,
 } as const;
+
+// Remove data left behind by the old in-browser demo build.
+if (typeof window !== 'undefined') {
+  try {
+    Object.keys(window.localStorage)
+      .filter((k) => k.startsWith('dsg:v1:') || k.startsWith('dsg:v2:'))
+      .forEach((k) => window.localStorage.removeItem(k));
+  } catch {
+    /* ignore */
+  }
+}

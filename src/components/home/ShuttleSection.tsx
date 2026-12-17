@@ -34,7 +34,7 @@ export function ShuttleSection() {
             <div className="max-w-xl">
               <Reveal><span className="eyebrow-dark">Shuttle transportation</span></Reveal>
               <Reveal delay={0.05}>
-                <h2 id="shuttle-title" className="mt-5 text-3xl leading-[1.1] font-bold text-balance sm:text-5xl">Move the whole group — <span className="text-gradient-go">comfortably.</span></h2>
+                <h2 id="shuttle-title" className="font-headline mt-5 text-3xl leading-[1.1] text-balance sm:text-5xl">Move the whole group — <span className="text-gradient-go">comfortably.</span></h2>
               </Reveal>
               <Reveal delay={0.1}>
                 <p className="mt-5 text-lg leading-relaxed text-white/75">Private and shared shuttles, staff buses, airport pickups, event fleets and intercity travel — with professional drivers and planned schedules.</p>

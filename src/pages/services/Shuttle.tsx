@@ -204,7 +204,7 @@ export default function ShuttlePage() {
                     );
                   })}
                 </ul>
-                <p className="mt-5 text-sm text-text-2">Starting from <strong className="text-ink-900">{naira(result.tier.minFare * (result.tier.id === 'sh-event' ? 1 : result.vehicles.length))}</strong> {result.tier.id === 'sh-event' ? 'for a coordinated fleet' : `for ${result.vehicles.length} vehicle${result.vehicles.length > 1 ? 's' : ''}`} — illustrative estimate; your quote reflects route and schedule.</p>
+                <p className="mt-5 text-sm text-text-2">Starting from <strong className="text-ink-900">{naira(result.tier.minFare * (result.tier.id === 'sh-event' ? 1 : result.vehicles.length))}</strong> {result.tier.id === 'sh-event' ? 'for a coordinated fleet' : `for ${result.vehicles.length} vehicle${result.vehicles.length > 1 ? 's' : ''}`} — starting estimate; your quote reflects route and schedule.</p>
                 <div className="mt-6 flex flex-wrap gap-3">
                   {result.quote ? (
                     <>

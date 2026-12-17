@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CircleCheck, Hash, MessageSquareText, SearchCheck, TriangleAlert } from 'lucide-react';
 import { bookingService, deliveryService, supportService } from '@/services/api';
-import { Button, DemoNotice, Input, Select, Textarea } from '@/components/ui';
+import { Button, InfoNote, Input, Select, Textarea } from '@/components/ui';
 import { CopyChipLight } from './CopyChipLight';
 import { useForm } from '@/hooks';
 import { maxLen, minLen, required } from '@/utils/validation';
@@ -41,7 +41,7 @@ export function ComplaintForm({ initialRef = '' }: { initialRef?: string }) {
     if (b) return { ok: true as const, text: `${findTier(b.tierId)?.name ?? 'Ride'} · ${formatDate(b.date)}` };
     const d = deliveryService.get(ref);
     if (d) return { ok: true as const, text: `${findDeliveryCategory(d.categoryId)?.name ?? 'Delivery'} · ${d.packageDescription}` };
-    return { ok: false as const, text: "We couldn't find this reference in this browser — you can still submit." };
+    return { ok: false as const, text: "We couldn't find this reference — double-check it, or submit anyway." };
   }, [ref]);
 
   const submit = async (e: FormEvent) => {
@@ -58,10 +58,10 @@ export function ComplaintForm({ initialRef = '' }: { initialRef?: string }) {
       {ticket ? (
         <motion.div key="done" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="text-center" role="status">
           <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-ok-bg text-ok"><CircleCheck className="size-8" aria-hidden /></span>
-          <h3 className="mt-5 text-2xl font-bold text-ink-900">Complaint received</h3>
+          <h3 className="font-headline mt-5 text-2xl text-ink-900">Complaint received</h3>
           <p className="mx-auto mt-2 max-w-md text-text-2">We opened a ticket for <span className="font-mono font-semibold text-ink-900">{ticket.reference}</span>. A support lead reviews every complaint and replies with next steps.</p>
           <div className="mt-5 flex justify-center"><CopyChipLight text={ticket.ticket} label="Ticket reference" /></div>
-          <DemoNotice compact className="mx-auto mt-6 max-w-md text-left">Demo: the ticket is stored in this browser and appears in your notifications. No email is sent.</DemoNotice>
+          <InfoNote compact className="mx-auto mt-6 max-w-md text-left">Our support team has your ticket and will contact you on the details you gave us.</InfoNote>
           <Button variant="outline" className="mt-6" onClick={() => { f.reset(); setTicket(null); }}>Report another issue</Button>
         </motion.div>
       ) : (
@@ -96,7 +96,7 @@ export function ComplaintForm({ initialRef = '' }: { initialRef?: string }) {
           />
           <div className="flex flex-wrap items-center gap-4">
             <Button type="submit" variant="ink" size="lg" loading={busy} iconLeft={<MessageSquareText className="size-4" />}>Submit complaint</Button>
-            <p className="text-xs text-muted">Typical first response: within 24 hours (demo target).</p>
+            <p className="text-xs text-muted">Typical first response: within 24 hours.</p>
           </div>
         </motion.form>
       )}

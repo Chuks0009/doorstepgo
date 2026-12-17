@@ -68,7 +68,7 @@ export function TeamSection() {
                 </div>
                 <div className="relative p-6 sm:p-8">
                   <p className="text-sm font-semibold text-go-300">{lead.role}</p>
-                  <h3 className="mt-1 text-3xl font-bold">{lead.name}</h3>
+                  <h3 className="font-headline mt-1 text-3xl">{lead.name}</h3>
                   <p className="mt-3 leading-relaxed text-white/70">{lead.bio}</p>
                   <div className="mt-6"><Socials m={lead} dark /></div>
                 </div>

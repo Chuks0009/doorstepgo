@@ -1,34 +1,28 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { motion } from 'framer-motion';
 import {
-  ArrowRight, Box, CircleAlert, Clock, Flag, KeyRound, Link2, MapPin, Package, PackageCheck, Pause, Play, RotateCcw, Route, Search, Share2, SkipForward, Store, Zap,
+  ArrowRight, Box, CircleAlert, Clock, Flag, KeyRound, Link2, MapPin, Package, PackageCheck, Route, Search, Share2, Store,
 } from 'lucide-react';
 import { PageHero } from '@/components/layout/PageHero';
-import { Badge, Button, ButtonLink, DemoNotice, ExternalButton, StatusBadge, Toggle, WhatsappGlyph } from '@/components/ui';
+import { Badge, Button, ButtonLink, InfoNote, ExternalButton, StatusBadge, WhatsappGlyph } from '@/components/ui';
+import { PageLoader } from '@/components/layout/PageLoader';
 import { RouteMap } from '@/components/tracking/RouteMap';
 import { ProofOfDelivery } from '@/components/tracking/ProofOfDelivery';
 import { CopyChip, DriverCard, KeyValue, LiveAnnouncer, SectionCard, TrackIntro, TrackLookup, TrackNotFound, TrackingTimeline, useCopy } from '@/components/tracking/TrackingParts';
 import { HelpPanel } from '@/components/support/HelpPanel';
 import { useDeliveries } from '@/hooks/useData';
-import { useInterval, usePageMeta } from '@/hooks';
+import { usePageMeta } from '@/hooks';
+import { useTracked } from '@/hooks/useTracked';
 import { deliveryService } from '@/services/api';
-import { deliveryStages } from '@/data/seed';
+import { deliveryStages } from '@/config/stages';
 import { findDeliveryCategory } from '@/data/services';
 import { junctionLabel } from '@/config/locations';
 import { site, whatsappLink } from '@/config/site';
-import { useToast } from '@/context/ToastContext';
 import { formatDate, formatTime, maskPhone, naira, titleCase } from '@/utils';
 import type { DeliveryBooking } from '@/types';
 
-const SAMPLES = [
-  { ref: 'DSG-DL-4XKP-7RT2', note: 'In transit' },
-  { ref: 'DSG-DL-9MZQ-2HWB', note: 'Scheduled' },
-  { ref: 'DSG-DL-K2RT-5NVX', note: 'Delivered' },
-];
-
 const STAGE_T = [-1, 0, 0.6, 1, 1.5, 1.85, 2];
-const MINUTES_LEFT = [45, 38, 30, 22, 14, 4, 0];
 
 const describe = (d: DeliveryBooking): Record<string, string> => ({
   received: 'We have your booking and are lining up the nearest available rider.',
@@ -41,11 +35,11 @@ const describe = (d: DeliveryBooking): Record<string, string> => ({
 });
 
 export default function TrackDeliveryPage() {
-  usePageMeta('Track a delivery', 'Live-style delivery tracking with timeline, rider details, simulated map position and proof of delivery.');
+  usePageMeta('Track a delivery', 'Live delivery tracking with timeline, rider details and proof of delivery.');
   const [params, setParams] = useSearchParams();
   const ref = (params.get('ref') ?? '').trim();
   const deliveries = useDeliveries();
-  const delivery = useMemo(() => (ref ? deliveries.find((d) => d.reference.toLowerCase() === ref.toLowerCase() || d.id === ref) : undefined), [deliveries, ref]);
+  const tracked = useTracked(ref, deliveries, deliveryService.lookup);
   const resultsRef = useRef<HTMLDivElement>(null);
 
   const lookup = (r: string) => {
@@ -62,7 +56,7 @@ export default function TrackDeliveryPage() {
         title={<>Where's my <span className="text-gradient-go">package?</span></>}
         subtitle="Enter your delivery reference to follow every stage — from rider assignment to doorstep handover."
       >
-        <TrackLookup prefix="DL" label="Track a delivery by reference" samples={SAMPLES} initial={ref} onSubmit={lookup} />
+        <TrackLookup prefix="DL" label="Track a delivery by reference" samples={[]} initial={ref} onSubmit={lookup} />
       </PageHero>
 
       <div ref={resultsRef} className="scroll-mt-20 bg-canvas py-12 lg:py-16">
@@ -76,10 +70,12 @@ export default function TrackDeliveryPage() {
               ]}
               aside={<HelpPanel message="Hello DoorstepGo, I need help tracking a delivery." />}
             />
-          ) : !delivery ? (
-            <TrackNotFound reference={ref} kind="delivery" samples={SAMPLES.map((s) => s.ref)} onPick={lookup} />
+          ) : tracked.status === 'found' ? (
+            <DeliveryTracker key={tracked.record.id} delivery={tracked.record} />
+          ) : tracked.status === 'loading' || tracked.status === 'idle' ? (
+            <PageLoader light />
           ) : (
-            <DeliveryTracker key={delivery.id} delivery={delivery} />
+            <TrackNotFound reference={ref} kind="delivery" samples={[]} onPick={lookup} />
           )}
         </div>
       </div>
@@ -88,13 +84,11 @@ export default function TrackDeliveryPage() {
 }
 
 function DeliveryTracker({ delivery: d }: { delivery: DeliveryBooking }) {
-  const toast = useToast();
   const { copy } = useCopy();
   const idx = Math.max(0, deliveryStages.findIndex((s) => s.key === d.stage));
   const cancelled = d.status === 'cancelled';
   const delivered = d.stage === 'delivered';
-  const canAdvance = !cancelled && !delivered;
-  const [auto, setAuto] = useState(false);
+  const live = !cancelled && !delivered;
   const [announce, setAnnounce] = useState('');
   const prevStage = useRef(d.stage);
   const descriptions = describe(d);
@@ -106,33 +100,12 @@ function DeliveryTracker({ delivery: d }: { delivery: DeliveryBooking }) {
     }
   }, [d.stage, idx, descriptions]);
 
-  useEffect(() => {
-    if (!canAdvance) setAuto(false);
-  }, [canAdvance]);
-
-  useInterval(() => deliveryService.advance(d.id), auto && canAdvance ? 3500 : null);
-
-  const next = () => {
-    deliveryService.advance(d.id);
-  };
-
-  const restart = () => {
-    const stamp = new Date().toISOString();
-    deliveryService.update(d.id, {
-      stage: 'rider_assigned',
-      status: 'driver_assigned',
-      proof: undefined,
-      timeline: d.timeline.map((t, i) => (i <= 1 ? { ...t, done: true, at: t.at ?? stamp } : { ...t, done: false, at: undefined })),
-    });
-    toast({ title: 'Simulation restarted', body: 'The delivery is back at “Rider assigned”.', tone: 'info' });
-  };
 
   const category = findDeliveryCategory(d.categoryId);
   const pickupLabel = junctionLabel(d.pickup.cityId, d.pickup.junctionId);
   const dropLabel = junctionLabel(d.dropoff.cityId, d.dropoff.junctionId);
-  const minutes = MINUTES_LEFT[idx];
   const scheduledLater = idx === 0 && d.pickupMode === 'scheduled';
-  const etaLabel = cancelled ? undefined : delivered ? 'Delivered' : scheduledLater ? `Pickup ${formatDate(d.date, { day: 'numeric', month: 'short' })}` : `ETA ~${minutes} min`;
+  const etaLabel = cancelled ? undefined : delivered ? 'Delivered' : scheduledLater ? `Pickup ${formatDate(d.date, { day: 'numeric', month: 'short' })}` : deliveryStages[idx].label;
   const pct = Math.round((idx / (deliveryStages.length - 1)) * 100);
   const shareUrl = `${window.location.origin}/track-delivery?ref=${d.reference}`;
   const shareText = `Track my DoorstepGo delivery ${d.reference}: ${shareUrl}`;
@@ -156,16 +129,16 @@ function DeliveryTracker({ delivery: d }: { delivery: DeliveryBooking }) {
         <div className="mt-6 grid gap-6 md:grid-cols-[1fr_auto] md:items-end">
           <div>
             <p className="text-xs font-bold tracking-[0.14em] text-go-300 uppercase">{cancelled ? 'Cancelled' : delivered ? 'Completed' : `Stage ${idx + 1} of ${deliveryStages.length}`}</p>
-            <h2 id="dl-status" className="mt-2 text-3xl font-extrabold sm:text-4xl">{cancelled ? 'Delivery cancelled' : deliveryStages[idx].label}</h2>
-            <p className="mt-2 max-w-xl text-white/70">{cancelled ? 'This delivery was cancelled and any payment was refunded (demo).' : descriptions[d.stage]}</p>
+            <h2 id="dl-status" className="font-headline mt-2 text-3xl sm:text-4xl">{cancelled ? 'Delivery cancelled' : deliveryStages[idx].label}</h2>
+            <p className="mt-2 max-w-xl text-white/70">{cancelled ? 'This delivery was cancelled. If you already paid, our team will arrange your refund.' : descriptions[d.stage]}</p>
           </div>
           {!cancelled && (
             <div className="rounded-2xl border border-white/10 bg-white/5 px-5 py-4 backdrop-blur md:text-right">
-              <p className="flex items-center gap-1.5 text-xs font-semibold text-white/60 md:justify-end"><Clock className="size-3.5" aria-hidden /> {delivered ? 'Delivered' : scheduledLater ? 'Scheduled pickup' : 'Estimated arrival'}</p>
+              <p className="flex items-center gap-1.5 text-xs font-semibold text-white/60 md:justify-end"><Clock className="size-3.5" aria-hidden /> {delivered ? 'Delivered' : scheduledLater ? 'Scheduled pickup' : 'Progress'}</p>
               <p className="mt-1 font-display text-3xl font-extrabold tabular-nums">
-                {delivered ? formatTime(new Date(d.timeline[6]?.at ?? Date.now()).toTimeString().slice(0, 5)) : scheduledLater ? formatTime(d.time) : `${minutes} min`}
+                {delivered ? formatTime(new Date(d.timeline[6]?.at ?? Date.now()).toTimeString().slice(0, 5)) : scheduledLater ? formatTime(d.time) : `${idx + 1}/${deliveryStages.length}`}
               </p>
-              <p className="text-xs text-white/50">{scheduledLater ? formatDate(d.date) : delivered ? 'Handover recorded' : 'Estimate — simulated'}</p>
+              <p className="text-xs text-white/50">{scheduledLater ? formatDate(d.date) : delivered ? 'Handover recorded' : 'Stages complete · updates live'}</p>
             </div>
           )}
         </div>
@@ -182,9 +155,9 @@ function DeliveryTracker({ delivery: d }: { delivery: DeliveryBooking }) {
       <div className="grid gap-6 lg:grid-cols-[1.55fr_1fr]">
         {/* Main column */}
         <div className="min-w-0 space-y-6">
-          <RouteMap t={cancelled ? -1 : STAGE_T[idx]} vehicle="bike" pickupLabel={d.market?.marketName ?? pickupLabel} dropLabel={dropLabel} etaLabel={etaLabel} live={canAdvance} />
+          <RouteMap t={cancelled ? -1 : STAGE_T[idx]} vehicle="bike" pickupLabel={d.market?.marketName ?? pickupLabel} dropLabel={dropLabel} etaLabel={etaLabel} live={live} />
 
-          <SectionCard title="Tracking timeline" icon={<Route />} action={<Badge tone={cancelled ? 'crit' : delivered ? 'ok' : 'go'} dot>{cancelled ? 'Stopped' : delivered ? 'Complete' : 'Live (simulated)'}</Badge>}>
+          <SectionCard title="Tracking timeline" icon={<Route />} action={<Badge tone={cancelled ? 'crit' : delivered ? 'ok' : 'go'} dot>{cancelled ? 'Stopped' : delivered ? 'Complete' : 'Live'}</Badge>}>
             <div aria-live="polite">
               <TrackingTimeline events={d.timeline} current={idx} descriptions={descriptions} cancelled={cancelled} />
             </div>
@@ -197,29 +170,6 @@ function DeliveryTracker({ delivery: d }: { delivery: DeliveryBooking }) {
 
         {/* Side column */}
         <div className="min-w-0 space-y-6 lg:sticky lg:top-24 lg:self-start">
-          {/* Simulation controls */}
-          <section className="card overflow-hidden" aria-labelledby="sim-title">
-            <div className="flex items-center justify-between gap-3 border-b border-line bg-surface-2/60 px-5 py-3">
-              <h2 id="sim-title" className="flex items-center gap-2 text-sm font-bold text-ink-900"><Zap className="size-4 text-go-500" aria-hidden /> Tracking simulator</h2>
-              <Badge tone="brand">Demo</Badge>
-            </div>
-            <div className="space-y-3 p-5">
-              <Button block variant="go" onClick={next} disabled={!canAdvance} iconLeft={<SkipForward className="size-4" />}>
-                {delivered ? 'Delivery completed' : cancelled ? 'Delivery cancelled' : 'Simulate next update'}
-              </Button>
-              <Toggle
-                checked={auto}
-                onChange={(v) => setAuto(v && canAdvance)}
-                label={<span className="inline-flex items-center gap-1.5">{auto ? <Pause className="size-3.5" aria-hidden /> : <Play className="size-3.5" aria-hidden />} Auto-play updates</span>}
-                description="Advances one stage every few seconds."
-              />
-              {!cancelled && idx > 1 && (
-                <Button block variant="ghost" size="sm" onClick={restart} iconLeft={<RotateCcw className="size-4" />}>Replay from rider assigned</Button>
-              )}
-              <p className="text-xs text-muted">Real GPS tracking arrives with the live dispatch integration. Updates here are generated in your browser.</p>
-            </div>
-          </section>
-
           <DriverCard driver={d.rider} role="Rider" pendingText="We'll show their name, bike and plate as soon as they accept." />
 
           <SectionCard title="Shipment" icon={<Box />}>
@@ -261,7 +211,7 @@ function DeliveryTracker({ delivery: d }: { delivery: DeliveryBooking }) {
             </div>
           </SectionCard>
 
-          <DemoNotice compact>Tracking, rider details and map position are simulated for demonstration. No real rider is dispatched.</DemoNotice>
+          <InfoNote compact>Stages update live as your rider and our dispatch team progress the delivery. The map shows progress, not GPS position.</InfoNote>
         </div>
       </div>
     </div>

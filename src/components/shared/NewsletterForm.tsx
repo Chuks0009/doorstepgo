@@ -28,7 +28,7 @@ export function NewsletterForm({ dark = true, className }: { dark?: boolean; cla
     return (
       <div role="status" className={cn('flex items-center gap-3 rounded-2xl px-4 py-3.5', dark ? 'bg-white/10 text-white' : 'bg-ok-bg text-ok', className)}>
         <CircleCheck className="size-5 shrink-0" aria-hidden />
-        <p className="text-sm font-medium">You're on the list! (Demo — saved in this browser only.)</p>
+        <p className="text-sm font-medium">You're on the list! We'll only email you about DoorstepGo news and offers.</p>
       </div>
     );
   }

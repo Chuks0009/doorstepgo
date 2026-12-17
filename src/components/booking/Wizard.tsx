@@ -85,7 +85,7 @@ export function StepHeader({ index, total, title, subtitle, icon, focus }: { ind
         <p className="text-xs font-bold tracking-[0.16em] text-go-600 uppercase">
           Step {index + 1} <span className="text-muted">/ {total}</span>
         </p>
-        <h2 ref={ref} tabIndex={-1} className="mt-1 text-2xl font-bold text-ink-900 outline-none sm:text-[1.75rem]">
+        <h2 ref={ref} tabIndex={-1} className="font-headline mt-1 text-2xl text-ink-900 outline-none sm:text-[1.75rem]">
           {title}
         </h2>
         {subtitle && <p className="mt-1.5 max-w-xl text-[15px] text-text-2">{subtitle}</p>}
@@ -196,7 +196,7 @@ export function MobileFareBar({ fare, cta, sheetExtra, label = 'Estimated total'
           {cta}
         </div>
       </div>
-      <Modal open={open} onClose={close} title="Fare breakdown" description="Illustrative estimate — confirmed at checkout (demo).">
+      <Modal open={open} onClose={close} title="Fare breakdown" description="Estimate — our team confirms the final fare with your booking.">
         <FareBreakdown fare={fare} />
         {sheetExtra && <div className="mt-4">{sheetExtra}</div>}
       </Modal>

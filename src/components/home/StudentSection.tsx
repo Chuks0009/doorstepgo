@@ -45,7 +45,7 @@ export function StudentSection() {
               <Orb tone="go" className="bottom-[-30%] left-[-10%] size-[320px]" />
               <SpeedLines className="absolute top-8 right-0 w-1/3 opacity-50" />
               <span className="grid size-12 place-items-center rounded-2xl bg-go-500 shadow-glow-go"><Backpack className="size-6" aria-hidden /></span>
-              <h3 className="mt-6 max-w-md text-2xl font-bold sm:text-3xl">Lecture-day keke, straight from your lodge.</h3>
+              <h3 className="font-headline mt-6 max-w-md text-2xl sm:text-3xl">Lecture-day keke, straight from your lodge.</h3>
               <p className="mt-3 max-w-md text-[15px] leading-relaxed text-white/70">Schedule a tricycle for your 8 AM — once, or on repeat for every lecture day. Your rider meets you at the lodge gate, not the junction.</p>
 
               {/* mock schedule */}
@@ -82,7 +82,7 @@ export function StudentSection() {
                 <p className="mt-3 font-mono text-3xl font-extrabold tracking-wider sm:text-4xl">{promo.code}</p>
                 <p className="mt-2 text-sm text-white/85">{promo.description}. Enter it at checkout.</p>
                 <CopyButton value={promo.code} label="Copy code" dark className="mt-5" />
-                <p className="mt-4 text-[11px] text-white/70">Illustrative promo in this demo — terms may change.</p>
+                <p className="mt-4 text-[11px] text-white/70">Offer terms may change.</p>
               </div>
             </Reveal>
           )}

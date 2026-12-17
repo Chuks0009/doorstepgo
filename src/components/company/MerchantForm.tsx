@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Building2, CircleCheck, Mail, Phone, Send, User } from 'lucide-react';
-import { Button, ButtonLink, ChoiceCard, DemoNotice, Input, Select, Textarea } from '@/components/ui';
+import { Button, ButtonLink, ChoiceCard, InfoNote, Input, Select, Textarea } from '@/components/ui';
 import { useForm } from '@/hooks';
 import { useToast } from '@/context/ToastContext';
 import { merchantService } from '@/services/api';
@@ -83,7 +83,7 @@ export function MerchantForm() {
             <span className="absolute inset-0 animate-pulse-ring rounded-2xl ring-2 ring-ok" aria-hidden />
           </span>
           <div>
-            <h3 className="text-2xl font-bold text-ink-900">{done.business} is on the list 🎉</h3>
+            <h3 className="font-headline text-2xl text-ink-900">{done.business} is on the list 🎉</h3>
             <p className="mt-2 text-text-2">A business specialist will reach out to set up pickup locations, delivery rules and invoicing. Questions? Email {site.contact.businessEmail}.</p>
           </div>
           <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface-2 p-4">
@@ -93,7 +93,7 @@ export function MerchantForm() {
             </div>
             <CopyButton value={done.reference} />
           </div>
-          <DemoNotice compact>Demo — your registration is stored only in this browser. No one will actually contact you yet.</DemoNotice>
+          <InfoNote compact>Our partnerships team will call or WhatsApp you within one business day.</InfoNote>
           <div className="flex flex-wrap gap-3">
             <ButtonLink to="/delivery" iconRight={<ArrowRight className="size-4" />}>Book a delivery now</ButtonLink>
             <ButtonLink to="/request-quote?type=business" variant="outline">Request a bulk quote</ButtonLink>

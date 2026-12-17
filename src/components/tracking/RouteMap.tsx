@@ -89,7 +89,7 @@ export function RouteMap({
   return (
     <div className={cn('relative overflow-hidden rounded-3xl border border-ink-800 bg-ink-950 shadow-lift', className)}>
       <div className="relative">
-      <svg viewBox="0 0 400 260" className="block h-auto w-full" role="img" aria-label={`Simulated route map from ${pickupLabel} to ${dropLabel}`}>
+      <svg viewBox="0 0 400 260" className="block h-auto w-full" role="img" aria-label={`Route diagram from ${pickupLabel} to ${dropLabel}`}>
         <defs>
           <linearGradient id={`${uid}-route`} x1="0" x2="1" y1="1" y2="0">
             <stop offset="0%" stopColor="#2F7BFF" />
@@ -171,7 +171,7 @@ export function RouteMap({
 
       {/* Overlays */}
       <span className="pointer-events-none absolute top-3 left-3 inline-flex max-w-[calc(100%-1.5rem)] items-center gap-1.5 rounded-full border border-white/15 bg-ink-950/75 px-2.5 py-1 text-[11px] font-semibold text-white/85 backdrop-blur">
-        <Radar className="size-3.5 shrink-0 text-go-400" aria-hidden /> <span className="truncate">Live map coming soon — simulated position</span>
+        <Radar className="size-3.5 shrink-0 text-go-400" aria-hidden /> <span className="truncate">Live GPS map coming soon — position shown by trip stage</span>
       </span>
       {etaLabel && (
         <span className="pointer-events-none absolute right-3 bottom-3 inline-flex items-center gap-1.5 rounded-full bg-go-sheen px-3 py-1 text-xs font-bold text-white shadow-glow-go">{etaLabel}</span>

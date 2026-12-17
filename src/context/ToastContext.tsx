@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { CircleAlert, CircleCheck, Info, X } from 'lucide-react';
 import { cn } from '@/utils';
@@ -18,6 +18,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     setItems((p) => [...p.slice(-3), { id, title, body, tone }]);
     setTimeout(() => dismiss(id), 4800);
   }, [dismiss]);
+
+  // Background saves that the database rejected (see services/api.ts).
+  useEffect(() => {
+    const onError = (e: Event) => toast({ title: 'Not saved', body: String((e as CustomEvent).detail ?? ''), tone: 'error' });
+    window.addEventListener('dsg:write-error', onError);
+    return () => window.removeEventListener('dsg:write-error', onError);
+  }, [toast]);
 
   return (
     <Ctx.Provider value={{ toast }}>

@@ -66,13 +66,14 @@ export function Header() {
                 <TopLink to="/" label="Home" solid={solid} end />
                 <MenuTrigger label="Services" k="services" menu={menu} setMenu={setMenu} solid={solid} active={pathname.startsWith('/services')} />
                 <MenuTrigger label="Customers" k="customers" menu={menu} setMenu={setMenu} solid={solid} active={pathname.startsWith('/customers')} />
+                <TopLink to="/marketplace" label="Marketplace" solid={solid} />
                 <TopLink to="/about" label="About Us" solid={solid} />
                 <TopLink to="/contact" label="Contact" solid={solid} />
               </ul>
 
               <div className="flex items-center gap-2">
                 <AccountArea solid={solid} />
-                <ButtonLink to="/request-quote" variant={solid ? 'outline' : 'glass'} size="sm" className="max-md:hidden">Request a Quote</ButtonLink>
+                <ButtonLink to="/request-quote" variant={solid ? 'outline' : 'glass'} size="sm" className="max-md:hidden lg:max-2xl:hidden">Request a Quote</ButtonLink>
                 <ButtonLink to="/booking" variant="go" size="sm" className="max-sm:hidden" iconRight={<ArrowRight className="size-4" />}>Book a Ride</ButtonLink>
                 <button
                   onClick={() => setMobile(true)}
@@ -122,7 +123,7 @@ function TopLink({ to, label, solid, end }: { to: string; label: string; solid: 
         end={end}
         className={({ isActive }) =>
           cn(
-            'relative rounded-xl px-3.5 py-2 text-[15px] font-semibold transition-colors',
+            'relative rounded-xl px-3 py-2 text-[15px] font-semibold whitespace-nowrap transition-colors',
             solid ? 'text-text-2 hover:bg-surface-2 hover:text-ink-900' : 'text-white/80 hover:bg-white/10 hover:text-white',
             isActive && (solid ? 'text-ink-900' : 'text-white'),
           )
@@ -247,7 +248,7 @@ function AccountArea({ solid }: { solid: boolean }) {
 
   if (!user) {
     return (
-      <Link to="/login" className={cn('hidden items-center gap-2 rounded-xl px-3 py-2 text-[15px] font-semibold transition xl:flex', solid ? 'text-text-2 hover:bg-surface-2 hover:text-ink-900' : 'text-white/80 hover:bg-white/10 hover:text-white')}>
+      <Link to="/login" className={cn('hidden items-center gap-2 rounded-xl px-3 py-2 text-[15px] font-semibold whitespace-nowrap transition xl:flex', solid ? 'text-text-2 hover:bg-surface-2 hover:text-ink-900' : 'text-white/80 hover:bg-white/10 hover:text-white')}>
         <UserIcon className="size-4" aria-hidden /> Sign in
       </Link>
     );
@@ -322,6 +323,7 @@ function MobileNav({ open, onClose }: { open: boolean; onClose: () => void }) {
           <ButtonLink to="/delivery" onClick={onClose} variant="glass" block>Send a Package</ButtonLink>
         </div>
         <Link to="/" onClick={onClose} className="border-y border-white/10 px-5 py-4 font-display text-lg font-semibold">Home</Link>
+        <Link to="/marketplace" onClick={onClose} className="border-b border-white/10 px-5 py-4 font-display text-lg font-semibold">Marketplace</Link>
         <Group k="services" label="Services" items={servicesMenu} />
         <Group k="customers" label="Customers" items={customersMenu} />
         {[

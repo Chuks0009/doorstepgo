@@ -58,10 +58,15 @@ export default function BookingsPage() {
     (b: RideBooking, col: ColKey) => {
       if (colOf(b.status) === col) return;
       const label = COLUMNS.find((c) => c.key === col)!.label;
+      if (col === 'driver_assigned' && !b.driver) {
+        setSelId(b.id);
+        toast({ title: 'Choose a rider first', body: `Assign a rider to ${b.reference} from the booking panel.`, tone: 'info' });
+        return;
+      }
       bookingOps.setStatus(b, col);
       const msg = `${b.reference} moved to ${label}`;
       setAnnounce(msg);
-      toast({ title: 'Booking updated', body: col === 'driver_assigned' && !b.driver ? `${msg}. A demo driver was auto-assigned.` : msg });
+      toast({ title: 'Booking updated', body: msg });
     },
     [toast],
   );

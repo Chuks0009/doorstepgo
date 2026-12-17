@@ -21,7 +21,7 @@ export function SafetyStrip() {
           <div className="grid gap-10 p-6 sm:p-10 lg:grid-cols-[1.2fr_1fr] lg:p-14">
             <div>
               <span className="eyebrow-dark"><ShieldCheck className="size-3.5" aria-hidden /> Safety & trust</span>
-              <h2 id="safety-title" className="mt-5 text-3xl leading-tight font-bold sm:text-4xl">Peace of mind, designed into every trip.</h2>
+              <h2 id="safety-title" className="font-headline mt-5 text-3xl leading-[1.15] sm:text-4xl">Peace of mind, designed into every trip.</h2>
               <p className="mt-4 max-w-lg text-white/65">Safety features are built into the booking flow — not bolted on. Here's what every journey includes.</p>
               <ul className="mt-8 grid gap-4 sm:grid-cols-2">
                 {items.map(({ Icon, title, body }, i) => (
@@ -76,7 +76,7 @@ export function SafetyStrip() {
                   </ul>
                 </div>
               </div>
-              <p className="relative mt-4 text-center text-[11px] text-white/50">Illustration · demonstration profile</p>
+              <p className="relative mt-4 text-center text-[11px] text-white/50">Illustration · what you see for every trip</p>
             </div>
           </div>
         </div>

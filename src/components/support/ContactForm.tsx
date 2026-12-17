@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { AtSign, CircleCheck, Phone, SendHorizontal, User } from 'lucide-react';
 import { supportService } from '@/services/api';
-import { Button, ButtonLink, DemoNotice, Input, Textarea } from '@/components/ui';
+import { Button, ButtonLink, InfoNote, Input, Textarea } from '@/components/ui';
 import { CopyChipLight } from './CopyChipLight';
 import { useForm } from '@/hooks';
 import { email, maxLen, minLen, phone, required } from '@/utils/validation';
@@ -58,13 +58,13 @@ export function ContactForm({ initialCategory = '', initialSubject = '' }: { ini
           <motion.span initial={{ scale: 0.4, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 300, damping: 14 }} className="mx-auto grid size-20 place-items-center rounded-3xl bg-ok text-white shadow-[0_18px_40px_-14px_rgb(15_157_88/0.7)]">
             <CircleCheck className="size-10" aria-hidden />
           </motion.span>
-          <h3 className="mt-6 text-2xl font-bold text-ink-900 sm:text-3xl">Message sent — thank you!</h3>
+          <h3 className="font-headline mt-6 text-2xl text-ink-900 sm:text-3xl">Message sent — thank you!</h3>
           <p className="mx-auto mt-2 max-w-md text-text-2">
             Your <span className="font-semibold text-ink-900">{done.category.toLowerCase()}</span> enquiry is logged. We aim to reply to <span className="font-semibold text-ink-900">{done.email}</span> {replyTime[done.category] ?? 'soon'}.
           </p>
           <p className="mt-6 text-xs font-bold tracking-[0.14em] text-muted uppercase">Your ticket reference</p>
           <div className="mt-2 flex justify-center"><CopyChipLight text={done.reference} label="Ticket reference" /></div>
-          <DemoNotice compact className="mx-auto mt-6 max-w-md text-left">Demo: your message is saved in this browser only — no email is sent and no one will reply.</DemoNotice>
+          <InfoNote compact className="mx-auto mt-6 max-w-md text-left">We reply during operating hours, usually within a few hours.</InfoNote>
           <div className="mt-6 flex flex-wrap justify-center gap-3">
             <Button variant="outline" onClick={() => { f.reset(); setDone(null); }}>Send another message</Button>
             <ButtonLink to="/faq" variant="ghost">Browse FAQs</ButtonLink>

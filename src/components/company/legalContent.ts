@@ -50,9 +50,9 @@ export const legalDocs: LegalDoc[] = [
     updated: '2026-11-01',
     summary: `How ${site.name} uses cookies and similar storage technologies on this website, and how you can control them.`,
     sections: [
-      { id: 'what', heading: 'What are cookies?', body: ['Cookies are small text files stored on your device by your browser. Similar technologies include local storage, which this website uses to remember your session and demo data.'] },
+      { id: 'what', heading: 'What are cookies?', body: ['Cookies are small text files stored on your device by your browser. Similar technologies include local storage, which this website uses to keep you signed in and remember unfinished bookings.'] },
       { id: 'types', heading: 'How we use them', body: ['We group the technologies we use into the following categories:'], list: ['Strictly necessary — keep you signed in and remember booking progress.', 'Preferences — remember settings such as saved places and notification choices.', 'Analytics — help us understand how pages are used so we can improve them (only with consent).', 'Marketing — measure campaigns (only with consent).'] },
-      { id: 'demo-storage', heading: 'Demonstration data', body: ['In this demonstration build, bookings, payments and notifications are stored only in your browser’s local storage. Clearing your browser data removes them.'] },
+      { id: 'account-data', heading: 'Where your data lives', body: ['Bookings, payments and notifications are stored securely on our servers and linked to your account, so you can see them on any device. Clearing your browser data only signs you out and removes unfinished drafts.'] },
       { id: 'control', heading: 'Managing cookies', body: ['You can block or delete cookies in your browser settings. Blocking strictly necessary storage may stop parts of the site from working.'] },
       { id: 'contact', heading: 'Contact', body: [`Questions about this policy? Email ${site.contact.email}.`] },
     ],

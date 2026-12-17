@@ -91,7 +91,7 @@ export default function MerchantsPage() {
                 <p className="mt-1 text-sm text-white/60">{k.l}</p>
               </motion.div>
             ))}
-            <p className="col-span-2 mt-6 text-right text-[11px] text-white/45">Illustrative targets for the demo</p>
+            <p className="col-span-2 mt-6 text-right text-[11px] text-white/45">Targets during operating hours</p>
           </div>
         }
       />
@@ -225,10 +225,10 @@ export default function MerchantsPage() {
               <span aria-hidden className="absolute -top-3 left-8 h-1.5 w-24 rounded-full bg-go-sheen" />
               <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <h3 className="text-2xl font-bold text-ink-900">Merchant registration</h3>
+                  <h3 className="font-headline text-2xl text-ink-900">Merchant registration</h3>
                   <p className="mt-1 text-sm text-text-2">About two minutes. Fields marked * are required.</p>
                 </div>
-                <DemoChip>Demo form</DemoChip>
+                <DemoChip>Sign-up form</DemoChip>
               </div>
               <MerchantForm />
             </div>

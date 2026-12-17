@@ -16,7 +16,6 @@ import { DeliverySection } from '@/components/home/DeliverySection';
 import { HowToBook } from '@/components/home/HowToBook';
 import { CoverageMap } from '@/components/home/CoverageMap';
 import { StatsBand } from '@/components/home/StatsBand';
-import { TestimonialSlider } from '@/components/home/TestimonialSlider';
 import { MerchantSection } from '@/components/home/MerchantSection';
 import { FaqPreview } from '@/components/home/FaqPreview';
 import { AppBenefits } from '@/components/home/AppBenefits';
@@ -44,7 +43,6 @@ export default function HomePage() {
       <HowToBook />
       <CoverageMap />
       <StatsBand />
-      <TestimonialSlider />
       <MerchantSection />
       <FaqPreview />
       <AppBenefits />

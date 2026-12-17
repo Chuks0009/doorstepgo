@@ -92,7 +92,7 @@ export function PromoField({ promo, onChange, subtotal, dark, className, hintCod
             )}
             {hintCodes.length > 0 && (
               <p className={cn('mt-2.5 flex flex-wrap items-center gap-1.5 text-xs', dark ? 'text-white/55' : 'text-muted')}>
-                Demo codes:
+                Current offers:
                 {hintCodes.map((c) => (
                   <button key={c} type="button" onClick={() => apply(c)} className={cn('rounded-md px-2 py-1 font-mono font-semibold transition', dark ? 'bg-white/10 text-white hover:bg-white/20' : 'bg-white text-brand-700 ring-1 ring-line hover:ring-brand-300')}>
                     {c}

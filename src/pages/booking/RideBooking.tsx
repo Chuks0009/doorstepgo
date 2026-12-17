@@ -6,7 +6,7 @@ import {
   Route as RouteIcon, ShieldCheck, Sparkles, Trash2, TrafficCone, Undo2, Users, Zap,
 } from 'lucide-react';
 import { PageHero } from '@/components/layout/PageHero';
-import { Badge, Button, Checkbox, DemoNotice, Input, ProgressSteps, Segmented, Select, SmartImage, Stepper, Textarea, Toggle } from '@/components/ui';
+import { Badge, Button, Checkbox, InfoNote, Input, ProgressSteps, Segmented, Select, SmartImage, Stepper, Textarea, Toggle } from '@/components/ui';
 import { FareBreakdown } from '@/components/booking/FareBreakdown';
 import { LocationPicker, rememberLocation, type LocationValue } from '@/components/booking/LocationPicker';
 import { locationFromParams, locationKeys, locationRules, pickErrors, samePlace } from '@/components/booking/locationRules';
@@ -18,6 +18,7 @@ import { findTier, serviceOverview, tiersByKind } from '@/data/services';
 import { img } from '@/data/images';
 import { useForm, usePageMeta } from '@/hooks';
 import { useToast } from '@/context/ToastContext';
+import { useAuth } from '@/context/AuthContext';
 import { bookingService } from '@/services/api';
 import { estimateDistance, estimateRide } from '@/services/pricingService';
 import { KEYS, storage } from '@/services/storage';
@@ -197,6 +198,7 @@ export default function RideBookingPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const toast = useToast();
+  const { user } = useAuth();
   const init = useMemo(() => buildInitial(params), []); // eslint-disable-line react-hooks/exhaustive-deps
   const { values: v, errors, set, patch, field, check, setErrors } = useForm<RideValues>(init.values, schema);
   const topRef = useRef<HTMLDivElement>(null);
@@ -292,6 +294,12 @@ export default function RideBookingPage() {
       }
     }
     if (!fare || !tier) return;
+    if (!user) {
+      // The draft is saved on this device, so the booking picks up where it left off.
+      toast({ title: 'Sign in to confirm your ride', body: 'We need your name and phone number so your driver can reach you.', tone: 'info' });
+      navigate(`/login?next=${encodeURIComponent('/booking')}`);
+      return;
+    }
     setBusy(true);
     try {
       const booking = await bookingService.create({
@@ -316,15 +324,15 @@ export default function RideBookingPage() {
       rememberLocation(v.dropoff);
       if (promo) storage.set(KEYS.draft(`checkout:${booking.reference}`), { promoCode: promo.code });
       storage.remove(DRAFT_KEY);
-      toast({ title: 'Booking created', body: `Reference ${booking.reference}. Continue to secure your ride (demo payment).` });
+      toast({ title: 'Booking received', body: `Reference ${booking.reference}. We'll notify you as soon as a driver is assigned.` });
       navigate(`/checkout/${booking.reference}`);
-    } catch {
-      toast({ title: 'Something went wrong', body: 'Your booking could not be created. Please try again.', tone: 'error' });
+    } catch (err) {
+      toast({ title: 'Booking not created', body: err instanceof Error ? err.message : 'Please try again.', tone: 'error' });
       setBusy(false);
     }
   };
 
-  const ctaLabel = wiz.isLast ? 'Confirm booking' : 'Continue';
+  const ctaLabel = wiz.isLast ? (user ? 'Confirm booking' : 'Sign in to confirm') : 'Continue';
   const routePoints: RoutePoint[] = [
     { kind: 'pickup', title: 'Pickup', loc: v.pickup },
     ...v.stops.map((s, i) => ({ kind: 'stop' as const, title: `Stop ${i + 1}`, loc: s })),
@@ -512,7 +520,7 @@ export default function RideBookingPage() {
                       />
                       {v.when === 'now' ? (
                         <p className="mt-4 flex items-center gap-2 rounded-xl bg-ok-bg px-4 py-3 text-sm font-medium text-ok">
-                          <BadgeCheck className="size-4" aria-hidden /> Pickup today in about {tier?.eta ?? '10–15 min'} once a driver accepts (demo).
+                          <BadgeCheck className="size-4" aria-hidden /> Pickup today in about {tier?.eta ?? '10–15 min'} once a driver accepts.
                         </p>
                       ) : (
                         <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -582,7 +590,7 @@ export default function RideBookingPage() {
                           </div>
                           {countTrips(v.date, v.until, v.frequency) > 0 && (
                             <p className="mt-3 rounded-xl bg-brand-50 px-4 py-2.5 text-[13px] font-medium text-brand-800">
-                              ≈ {pluralize(countTrips(v.date, v.until, v.frequency), 'trip')} between {formatDate(v.date)} and {formatDate(v.until)}. Each trip is billed individually (demo).
+                              ≈ {pluralize(countTrips(v.date, v.until, v.frequency), 'trip')} between {formatDate(v.date)} and {formatDate(v.until)}. Each trip is billed individually.
                             </p>
                           )}
                         </motion.div>
@@ -644,7 +652,7 @@ export default function RideBookingPage() {
                           />
                           {errors.terms && <p role="alert" className="mt-2 text-[13px] font-medium text-crit">{errors.terms}</p>}
                         </div>
-                        <DemoNotice compact />
+                        <InfoNote compact />
                       </div>
                     </div>
                   </div>
@@ -686,7 +694,7 @@ export default function RideBookingPage() {
                   </div>
                 </div>
                 <FareBreakdown fare={fare} />
-                {wiz.step !== 3 && <DemoNotice compact />}
+                {wiz.step !== 3 && <InfoNote compact />}
               </div>
             </aside>
           </div>
@@ -700,7 +708,7 @@ export default function RideBookingPage() {
             {wiz.isLast ? 'Confirm' : 'Continue'}
           </Button>
         }
-        sheetExtra={<DemoNotice compact />}
+        sheetExtra={<InfoNote compact />}
       />
     </>
   );

@@ -6,16 +6,13 @@ import { DashPageHeader } from '@/components/dashboard/DashPageHeader';
 import { Panel, categoryName, tierName } from '@/components/dashboard/shared';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
-import { usePageMeta, useStore } from '@/hooks';
-import { useBookings, useDeliveries, useMessages } from '@/hooks/useData';
-import { supportService } from '@/services/api';
-import { KEYS, storage } from '@/services/storage';
+import { usePageMeta } from '@/hooks';
+import { useBookings, useComplaints, useDeliveries, useMessages } from '@/hooks/useData';
+import { supportService, type SupportReply } from '@/services/api';
 import { site, whatsappLink } from '@/config/site';
 import { faqCategories, faqs } from '@/data/content';
 import { cn, formatDate, timeAgo } from '@/utils';
 
-interface Complaint { id: string; ticket: string; reference: string; category: string; details: string; createdAt: string }
-const readComplaints = () => storage.get<Complaint[]>(KEYS.complaints, []);
 
 const categories = [
   { value: 'Driver/rider was late', label: 'Driver/rider was late' },
@@ -36,7 +33,7 @@ export default function SupportPage() {
   const bookings = useBookings();
   const deliveries = useDeliveries();
   const messages = useMessages();
-  const complaints = useStore(KEYS.complaints, readComplaints);
+  const complaints = useComplaints();
 
   const [mode, setMode] = useState<Mode>('booking');
   const [reference, setReference] = useState('');
@@ -55,10 +52,11 @@ export default function SupportPage() {
   );
 
   const tickets = useMemo(() => {
-    const mine = messages.filter((m) => !user || m.email.toLowerCase() === user.email.toLowerCase());
+    type Row = { id: string; ticket: string; title: string; sub: string; body: string; createdAt: string; status: string; replies: SupportReply[] };
+    const mine = messages.filter((m) => m.userId === user?.id);
     return [
-      ...complaints.map((c) => ({ id: c.id, ticket: c.ticket, title: c.category, sub: `About ${c.reference}`, body: c.details, createdAt: c.createdAt, status: 'open' })),
-      ...mine.map((m) => ({ id: m.id, ticket: m.reference, title: m.subject, sub: m.category, body: m.message, createdAt: m.createdAt, status: m.status })),
+      ...complaints.filter((c) => c.userId === user?.id).map((c): Row => ({ id: c.id, ticket: c.reference, title: c.category, sub: `About ${c.bookingReference}`, body: c.details, createdAt: c.createdAt, status: c.status, replies: c.replies ?? [] })),
+      ...mine.map((m): Row => ({ id: m.id, ticket: m.reference, title: m.subject, sub: m.category, body: m.message, createdAt: m.createdAt, status: m.status, replies: m.replies ?? [] })),
     ].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   }, [complaints, messages, user]);
 
@@ -72,12 +70,17 @@ export default function SupportPage() {
     setErrors(errs);
     if (Object.values(errs).some(Boolean)) return;
     setBusy(true);
-    if (mode === 'booking') {
-      const t = await supportService.complaint({ reference, category, details: details.trim() });
-      toast({ title: `Ticket ${t.ticket} opened`, body: 'We aim to respond within 2 hours during operating hours (demo).' });
-    } else {
-      const m = await supportService.contact({ name: user?.name ?? 'Customer', email: user?.email ?? '', phone: user?.phone, subject: subject.trim(), category: 'General', message: details.trim() });
-      toast({ title: `Message ${m.reference} sent`, body: 'Our team will reply by email (demo).' });
+    try {
+      if (mode === 'booking') {
+        const t = await supportService.complaint({ reference, category, details: details.trim() });
+        toast({ title: `Ticket ${t.ticket} opened`, body: 'We aim to respond within 2 hours during operating hours. Replies appear here and in your notifications.' });
+      } else {
+        const m = await supportService.contact({ name: user?.name ?? 'Customer', email: user?.email ?? '', phone: user?.phone, subject: subject.trim(), category: 'General', message: details.trim() });
+        toast({ title: `Message ${m.reference} sent`, body: 'Replies appear here and in your notifications.' });
+      }
+    } catch (err) {
+      setBusy(false);
+      return toast({ title: 'Could not send', body: err instanceof Error ? err.message : 'Please try again.', tone: 'error' });
     }
     setBusy(false);
     setDetails('');
@@ -129,7 +132,7 @@ export default function SupportPage() {
             )}
             <Textarea label="Details" required name="details" value={details} onChange={(e) => setDetails(e.target.value)} placeholder="Include times, places and anything that helps us investigate." error={errors.details} maxLength={1000} hint={`${details.length}/1000`} />
             <div className="flex flex-wrap items-center justify-between gap-3">
-              <p className="text-[13px] text-muted">Replies go to {user?.email}. This demo does not connect to emergency services.</p>
+              <p className="text-[13px] text-muted">Replies go to {user?.email}. DoorstepGo is not an emergency service — in danger, call 112.</p>
               <Button type="submit" loading={busy} iconLeft={<Send className="size-4" />}>Submit ticket</Button>
             </div>
           </form>
@@ -147,7 +150,7 @@ export default function SupportPage() {
                 {[0, 1, 2].map((i) => <span key={i} className="size-1.5 animate-bounce rounded-full bg-white/70" style={{ animationDelay: `${i * 0.15}s` }} />)}
               </p>
             </div>
-            <ButtonLink to="/contact" variant="white" size="sm" className="mt-5" iconRight={<ArrowRight className="size-4" />}>Open live chat demo</ButtonLink>
+            <ButtonLink to="/contact" variant="white" size="sm" className="mt-5" iconRight={<ArrowRight className="size-4" />}>Open the help assistant</ButtonLink>
           </div>
           <Panel title="Support hours" icon={<Clock />}>
             <dl className="space-y-2 text-sm">
@@ -161,7 +164,7 @@ export default function SupportPage() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-5">
-        <Panel title="Your tickets" subtitle={`${tickets.length} submitted from this device`} icon={<Headset />} className="xl:col-span-3" bodyClassName="px-3 pb-3 sm:px-3 sm:pb-3">
+        <Panel title="Your tickets" subtitle={`${tickets.length} on your account`} icon={<Headset />} className="xl:col-span-3" bodyClassName="px-3 pb-3 sm:px-3 sm:pb-3">
           {tickets.length === 0 ? (
             <div className="p-2"><EmptyState icon="Inbox" title="No tickets yet" body="Anything you report shows up here so you can follow it." /></div>
           ) : (
@@ -176,6 +179,12 @@ export default function SupportPage() {
                     <StatusBadge status={t.status} />
                   </div>
                   <p className="mt-1.5 line-clamp-2 text-sm text-text-2">{t.body}</p>
+                  {t.replies.map((r, i) => (
+                    <div key={i} className="mt-2 rounded-xl border-l-[3px] border-brand-500 bg-brand-50/60 px-3 py-2">
+                      <p className="text-sm whitespace-pre-line text-ink-900">{r.body}</p>
+                      <p className="mt-1 text-[11px] text-muted">{r.author} · {timeAgo(r.at)}</p>
+                    </div>
+                  ))}
                 </li>
               ))}
             </ul>

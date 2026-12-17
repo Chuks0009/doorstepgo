@@ -14,7 +14,7 @@ export function DashPageHeader({ title, subtitle, actions, eyebrow, back, classN
           </Link>
         )}
         {eyebrow && <p className="mb-1.5 flex items-center gap-2 text-xs font-bold tracking-[0.14em] text-go-600 uppercase">{eyebrow}</p>}
-        <h1 className="text-2xl leading-tight font-bold text-balance text-ink-900 sm:text-3xl">{title}</h1>
+        <h1 className="font-headline text-2xl leading-[1.15] text-balance text-ink-900 sm:text-3xl">{title}</h1>
         {subtitle && <p className="mt-1.5 max-w-2xl text-[15px] text-text-2">{subtitle}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2 no-print">{actions}</div>}

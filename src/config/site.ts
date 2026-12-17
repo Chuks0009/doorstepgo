@@ -62,7 +62,7 @@ export const site = {
     { days: 'Saturday', time: '7:00 AM – 10:00 PM' },
     { days: 'Sunday & public holidays', time: '9:00 AM – 8:00 PM' },
   ],
-  supportNote: 'Ride & delivery support is staffed during operating hours. (Demonstration schedule)',
+  supportNote: 'Ride & delivery support is staffed during operating hours.',
 
   social: {
     instagram: 'https://instagram.com/',
@@ -75,18 +75,14 @@ export const site = {
 
   currency: { code: 'NGN', symbol: '₦', locale: 'en-NG' },
 
-  /** Feature flags — flip as real integrations come online. */
+  /** Feature flags — flip as integrations come online. */
   features: {
-    realPayments: false,
-    realAuth: false,
-    liveTracking: false,
-    realNotifications: false,
-    driverVerification: false,
-    emergencyIntegration: false,
+    onlinePayments: false,
+    gpsTracking: false,
   },
 
-  demoNotice:
-    'Demonstration build — bookings, payments, tracking and notifications are simulated in your browser. No real money is charged and no real driver is dispatched.',
+  /** Shown wherever a fare is quoted while online payment is switched off. */
+  paymentNotice: 'Fares shown are estimates. You pay your rider on arrival — cash or bank transfer. Online card payment is coming soon.',
 } as const;
 
 export const whatsappLink = (message: string = site.whatsapp.defaultMessage) =>

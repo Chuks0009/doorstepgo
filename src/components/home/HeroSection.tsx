@@ -50,7 +50,7 @@ export function HeroSection() {
               </span>
             </motion.div>
 
-            <h1 id="hero-title" className="mt-6 text-[2.6rem] leading-[1.02] font-extrabold tracking-[-0.035em] sm:text-6xl lg:text-[4.1rem] xl:text-7xl">
+            <h1 id="hero-title" className="font-headline mt-6 text-[2.15rem] leading-[1.12] min-[400px]:text-[2.4rem] sm:text-6xl lg:text-[4.1rem] xl:text-7xl">
               {lines.map((l, i) => (
                 <span key={l.text} className="block overflow-hidden pb-1">
                   <motion.span initial={{ y: '110%' }} animate={{ y: 0 }} transition={{ duration: 0.9, delay: 0.1 + i * 0.12, ease }} className={`block ${l.className}`}>

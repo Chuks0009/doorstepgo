@@ -3,11 +3,12 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Heart, Star } from 'lucide-react';
 import { Button, Textarea } from '@/components/ui';
 import { cn } from '@/utils';
+import { authService, supportService } from '@/services/api';
 
 const LABELS = ['', 'Poor', 'Fair', 'Good', 'Great', 'Excellent'];
 const TAGS = ['Fast pickup', 'Friendly rider', 'Fair price', 'Easy booking', 'Clear tracking', 'Needs improvement'];
 
-/** Quick rating + comment. Demo only — nothing is sent anywhere. */
+/** Quick rating + comment, delivered to the admin support inbox. */
 export function FeedbackWidget({ dark = true }: { dark?: boolean }) {
   const [rating, setRating] = useState(0);
   const [hover, setHover] = useState(0);
@@ -15,13 +16,30 @@ export function FeedbackWidget({ dark = true }: { dark?: boolean }) {
   const [comment, setComment] = useState('');
   const [error, setError] = useState<string>();
   const [sent, setSent] = useState(false);
+  const [busy, setBusy] = useState(false);
   const shown = hover || rating;
 
-  const submit = (e: FormEvent) => {
+  const submit = async (e: FormEvent) => {
     e.preventDefault();
     if (!rating) return setError('Pick a star rating first.');
     setError(undefined);
-    setSent(true);
+    setBusy(true);
+    const user = authService.current();
+    try {
+      await supportService.contact({
+        name: user?.name ?? 'Website visitor',
+        email: user?.email ?? '',
+        phone: user?.phone,
+        subject: `Feedback: ${rating}/5 — ${LABELS[rating]}`,
+        category: 'Feedback',
+        message: [tags.length ? `Highlights: ${tags.join(', ')}` : '', comment.trim()].filter(Boolean).join('\n\n') || 'No comment left.',
+      });
+      setSent(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'We could not send your feedback. Please try again.');
+    } finally {
+      setBusy(false);
+    }
   };
 
   const keyNav = (e: React.KeyboardEvent) => {
@@ -44,7 +62,7 @@ export function FeedbackWidget({ dark = true }: { dark?: boolean }) {
               <Heart className="size-6 fill-white text-white" aria-hidden />
             </motion.span>
             <p className="mt-4 font-display text-xl font-bold">Thank you!</p>
-            <p className={cn('mt-1 text-sm', dark ? 'text-white/65' : 'text-text-2')}>You rated us {rating}/5 — “{LABELS[rating]}”. Feedback is a demo and wasn't sent anywhere.</p>
+            <p className={cn('mt-1 text-sm', dark ? 'text-white/65' : 'text-text-2')}>You rated us {rating}/5 — “{LABELS[rating]}”. Our team reads every response.</p>
             <button type="button" onClick={() => { setSent(false); setRating(0); setTags([]); setComment(''); }} className={cn('mt-4 text-sm font-semibold underline-offset-4 hover:underline', dark ? 'text-go-300' : 'text-brand-700')}>
               Leave more feedback
             </button>
@@ -56,7 +74,6 @@ export function FeedbackWidget({ dark = true }: { dark?: boolean }) {
                 <p className="font-display text-lg font-bold">How was your experience?</p>
                 <p className={cn('text-sm', dark ? 'text-white/60' : 'text-text-2')}>Quick feedback helps us improve every trip.</p>
               </div>
-              <span className={cn('rounded-full px-2.5 py-1 text-[11px] font-bold tracking-wide uppercase', dark ? 'border border-go-400/40 bg-go-500/15 text-go-300' : 'bg-brand-50 text-brand-700')}>Demo</span>
             </div>
 
             <div className="mt-5 flex items-center gap-3">
@@ -104,7 +121,7 @@ export function FeedbackWidget({ dark = true }: { dark?: boolean }) {
               <Textarea label="Comment" optional rows={3} maxLength={500} value={comment} onChange={(e) => setComment(e.target.value)} placeholder="Tell us what went well or what we can do better…" />
             </div>
             {error && <p role="alert" className="mt-3 text-sm font-medium text-red-400">{error}</p>}
-            <Button type="submit" variant={dark ? 'white' : 'ink'} className="mt-4" block>Send feedback</Button>
+            <Button type="submit" variant={dark ? 'white' : 'ink'} className="mt-4" block loading={busy}>Send feedback</Button>
           </motion.form>
         )}
       </AnimatePresence>

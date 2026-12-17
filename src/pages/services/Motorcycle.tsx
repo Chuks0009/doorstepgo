@@ -95,7 +95,7 @@ export default function MotorcyclePage() {
 
       {/* Estimator */}
       <section id="estimator" className="container-x scroll-mt-24 py-16 sm:py-24">
-        <SectionHeading eyebrow="Fare estimator" title="See your fare before you ride." subtitle="Pick a category, route and time of travel. Estimates use the same rules as the booking flow (demonstration rates)." />
+        <SectionHeading eyebrow="Fare estimator" title="See your fare before you ride." subtitle="Pick a category, route and time of travel. Estimates use the same rules as the booking flow (current rates)." />
         <div className="mt-10">
           <FareEstimator tiers={motorcycleTiers} showPassengers={false} />
         </div>
@@ -134,7 +134,7 @@ export default function MotorcyclePage() {
             </ul>
             <p className="mt-6 flex items-start gap-2 rounded-xl bg-surface-2 px-4 py-3 text-xs text-text-2">
               <ShieldCheck className="mt-0.5 size-4 shrink-0 text-brand-600" aria-hidden />
-              Demonstration build: rider details shown are sample data. Partner document checks and emergency-service integration are not active yet.
+              Rider details shown here are an example. DoorstepGo is not an emergency service — in danger, call 112.
             </p>
           </div>
         </div>

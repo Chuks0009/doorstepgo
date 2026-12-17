@@ -83,7 +83,7 @@ export function AppBenefits() {
         <div>
           <Reveal><span className="eyebrow-dark">Platform benefits</span></Reveal>
           <Reveal delay={0.05}>
-            <h2 id="app-title" className="mt-5 text-3xl leading-[1.1] font-bold text-balance sm:text-4xl lg:text-[2.75rem]">Everything you move, <span className="text-gradient-go">in your pocket.</span></h2>
+            <h2 id="app-title" className="font-headline mt-5 text-3xl leading-[1.1] text-balance sm:text-4xl lg:text-[2.75rem]">Everything you move, <span className="text-gradient-go">in your pocket.</span></h2>
           </Reveal>
           <Reveal delay={0.1}>
             <p className="mt-5 text-lg text-white/65">Create a free account to unlock live updates, saved places, rewards and a single history for every ride and delivery.</p>

@@ -92,7 +92,7 @@ export default function AddressesPage() {
         </div>
 
         <aside className="space-y-6">
-          <Panel title="Recent locations" subtitle="From your latest bookings on this device" icon={<Clock />}>
+          <Panel title="Recent locations" subtitle="From your latest bookings" icon={<Clock />}>
             {unsavedRecent.length === 0 ? (
               <p className="text-sm text-muted">No recent locations yet. Places you book from appear here so you can save them.</p>
             ) : (

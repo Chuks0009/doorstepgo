@@ -23,10 +23,12 @@ export function WhatsAppButton() {
       ? "Hello DoorstepGo 👋 I need help with a delivery."
       : pathname.startsWith('/request-quote')
         ? "Hello DoorstepGo 👋 I'd like to discuss a quote."
+        : pathname.startsWith('/marketplace')
+          ? "Hello DoorstepGo 👋 I have a question about a marketplace order."
         : site.whatsapp.defaultMessage;
 
   // Booking flows have a mobile bottom fare bar — lift the button above it on small screens.
-  const lifted = /^\/(booking|delivery|checkout|request-quote)/.test(pathname);
+  const lifted = /^\/(booking|delivery|checkout|request-quote)/.test(pathname) || pathname === '/marketplace';
 
   return (
     <div className={`no-print fixed right-4 z-40 sm:right-6 ${lifted ? 'bottom-28 lg:bottom-6' : 'bottom-[max(1rem,env(safe-area-inset-bottom))] sm:bottom-6'}`}>

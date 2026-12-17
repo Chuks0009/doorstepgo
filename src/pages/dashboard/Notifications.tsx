@@ -1,26 +1,26 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { BellOff, BellRing, CheckCheck, ChevronRight, Mail, MessageCircle, MonitorSmartphone, Smartphone, Sparkles, Trash2, Zap, MessageSquareText, type LucideIcon } from 'lucide-react';
+import { BellOff, BellRing, CheckCheck, ChevronRight, Mail, MessageCircle, MonitorSmartphone, Smartphone, Trash2, MessageSquareText, type LucideIcon } from 'lucide-react';
 import { Badge, Button, EmptyState, Tabs, Toggle } from '@/components/ui';
 import { DashPageHeader } from '@/components/dashboard/DashPageHeader';
 import { ConfirmDialog, Panel, notifGroupFor, notifMeta, type NotifGroup } from '@/components/dashboard/shared';
 import { useAuth } from '@/context/AuthContext';
 import { useToast } from '@/context/ToastContext';
 import { usePageMeta } from '@/hooks';
-import { useBookings, useDeliveries, useNotifications } from '@/hooks/useData';
+import { useNotifications } from '@/hooks/useData';
 import { authService, notificationService } from '@/services/api';
-import type { AppNotification, NotificationChannel, NotificationType, User } from '@/types';
-import { cn, formatDate, naira, timeAgo } from '@/utils';
+import type { AppNotification, NotificationChannel, User } from '@/types';
+import { cn, formatDate, timeAgo } from '@/utils';
 
 type Filter = 'all' | 'unread' | 'rides' | 'deliveries' | 'payments' | 'promotions';
 
 const channelMeta: Record<NotificationChannel, { label: string; icon: LucideIcon; status: string; pref?: keyof User['preferences'] }> = {
-  in_app: { label: 'In-app', icon: MonitorSmartphone, status: 'Live in demo' },
-  email: { label: 'Email', icon: Mail, status: 'Adapter ready', pref: 'email' },
-  sms: { label: 'SMS', icon: MessageSquareText, status: 'Adapter ready', pref: 'sms' },
-  push: { label: 'Push', icon: Smartphone, status: 'Adapter ready', pref: 'push' },
-  whatsapp: { label: 'WhatsApp', icon: MessageCircle, status: 'Adapter ready', pref: 'whatsapp' },
+  in_app: { label: 'In-app', icon: MonitorSmartphone, status: 'Instant, on every device you sign in on' },
+  email: { label: 'Email', icon: Mail, status: 'Coming soon', pref: 'email' },
+  sms: { label: 'SMS', icon: MessageSquareText, status: 'Coming soon', pref: 'sms' },
+  push: { label: 'Push', icon: Smartphone, status: 'Coming soon', pref: 'push' },
+  whatsapp: { label: 'WhatsApp', icon: MessageCircle, status: 'Coming soon', pref: 'whatsapp' },
 };
 
 const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toDateString();
@@ -28,14 +28,11 @@ const isToday = (iso: string) => new Date(iso).toDateString() === new Date().toD
 export default function NotificationsPage() {
   usePageMeta('Notifications');
   const notifications = useNotifications();
-  const bookings = useBookings();
-  const deliveries = useDeliveries();
   const { user } = useAuth();
   const toast = useToast();
   const navigate = useNavigate();
   const [filter, setFilter] = useState<Filter>('all');
   const [confirmClear, setConfirmClear] = useState(false);
-  const [simulating, setSimulating] = useState(false);
 
   const counts = useMemo(() => {
     const c: Record<Filter, number> = { all: notifications.length, unread: 0, rides: 0, deliveries: 0, payments: 0, promotions: 0 };
@@ -58,35 +55,6 @@ export default function NotificationsPage() {
     if (n.link) navigate(n.link);
   };
 
-  const simulate = async () => {
-    setSimulating(true);
-    const ride = bookings.find((b) => b.status !== 'cancelled') ?? bookings[0];
-    const del = deliveries.find((d) => d.status !== 'cancelled') ?? deliveries[0];
-    const rRef = ride?.reference ?? 'DSG-RD-DEMO-0001';
-    const dRef = del?.reference ?? 'DSG-DL-DEMO-0001';
-    const rLink = ride ? `/dashboard/bookings/${ride.id}` : undefined;
-    const dLink = del ? `/dashboard/deliveries/${del.id}` : undefined;
-    const driver = ride?.driver?.name.split(' ')[0] ?? 'Musa';
-    const templates: { type: NotificationType; title: string; body: string; reference?: string; link?: string }[] = [
-      { type: 'booking_confirmed', title: 'Booking confirmed', body: `Your ride ${rRef} is confirmed. We'll assign a driver shortly.`, reference: rRef, link: rLink },
-      { type: 'driver_assigned', title: 'Driver assigned', body: `${driver} (4.9★) has accepted your trip and is heading to your pickup.`, reference: rRef, link: rLink },
-      { type: 'driver_arrived', title: 'Your driver has arrived', body: `${driver} is waiting at your pickup point. Please meet them within 5 minutes.`, reference: rRef, link: rLink },
-      { type: 'ride_started', title: 'Ride started', body: `Trip ${rRef} is under way. Share your trip with someone you trust.`, reference: rRef, link: rLink },
-      { type: 'ride_completed', title: 'Ride completed', body: `You've arrived. Fare ${ride ? naira(ride.fare.total) : ''} — rate your driver?`, reference: rRef, link: rLink },
-      { type: 'delivery_collected', title: 'Package collected', body: `Your rider has collected ${del?.packageDescription ?? 'your package'}.`, reference: dRef, link: dLink },
-      { type: 'delivery_in_transit', title: 'Package in transit', body: `${dRef} is on the way to ${del?.recipient.name ?? 'your recipient'}.`, reference: dRef, link: dLink },
-      { type: 'delivery_completed', title: 'Delivery completed', body: `${dRef} was delivered and confirmed with the delivery code.`, reference: dRef, link: dLink },
-      { type: 'payment_confirmed', title: 'Payment successful (demo)', body: `Simulated payment for ${rRef} recorded. No real money was charged.`, reference: rRef },
-      { type: 'booking_cancelled', title: 'Booking cancelled', body: `${rRef} was cancelled free of charge (demo — no change was made to your booking).`, reference: rRef },
-    ];
-    const t = templates[Math.floor(Math.random() * templates.length)];
-    const p = user?.preferences;
-    const channels: NotificationChannel[] = ['in_app', ...(['push', 'sms', 'email', 'whatsapp'] as const).filter((c) => p?.[c])];
-    await notificationService.send({ ...t, channels });
-    setSimulating(false);
-    toast({ title: t.title, body: 'Simulated notification delivered to your inbox.', tone: 'info' });
-  };
-
   const setPref = (key: keyof User['preferences'], value: boolean) => {
     if (!user) return;
     authService.updateProfile({ preferences: { ...user.preferences, [key]: value } });
@@ -101,7 +69,6 @@ export default function NotificationsPage() {
         actions={
           <>
             <Button variant="outline" iconLeft={<CheckCheck className="size-4" />} disabled={!counts.unread} onClick={() => { notificationService.markAllRead(); toast({ title: 'All caught up', body: 'Every notification is marked as read.' }); }}>Mark all read</Button>
-            <Button iconLeft={<Zap className="size-4" />} loading={simulating} onClick={simulate}>Simulate an update</Button>
           </>
         }
       />
@@ -123,7 +90,7 @@ export default function NotificationsPage() {
           />
           {groups.length === 0 ? (
             <div className="p-5">
-              <EmptyState icon="Bell" title={filter === 'unread' ? 'You are all caught up' : 'No notifications here'} body="Updates about your rides, deliveries and payments will appear here." action={<Button size="sm" variant="soft" iconLeft={<Sparkles className="size-4" />} onClick={simulate}>Simulate an update</Button>} />
+              <EmptyState icon="Bell" title={filter === 'unread' ? 'You are all caught up' : 'No notifications here'} body="Updates about your rides, deliveries and payments will appear here." />
             </div>
           ) : (
             <div className="pb-2">
@@ -211,7 +178,7 @@ export default function NotificationsPage() {
                 );
               })}
             </ul>
-            <p className="mt-3 text-xs leading-relaxed text-muted">This demo delivers in-app only. Email, SMS, push and WhatsApp providers connect through the same notification dispatcher when the backend is live — your choices above are already saved.</p>
+            <p className="mt-3 text-xs leading-relaxed text-muted">Notifications are delivered in-app today. Email, SMS, push and WhatsApp are on the way — your choices above are saved and will apply as each channel goes live.</p>
           </Panel>
 
           <p className="px-1 text-xs text-muted">Last update {notifications[0] ? `${timeAgo(notifications[0].createdAt)} · ${formatDate(notifications[0].createdAt)}` : '—'}</p>
@@ -223,7 +190,7 @@ export default function NotificationsPage() {
         onClose={() => setConfirmClear(false)}
         onConfirm={() => { notificationService.clear(); setConfirmClear(false); toast({ title: 'Notifications cleared' }); }}
         title="Clear all notifications?"
-        body="This removes every notification from this device. Your bookings and payments are not affected."
+        body="This permanently removes every notification from your account. Your bookings and payments are not affected."
         confirmLabel="Clear all"
         danger
       />

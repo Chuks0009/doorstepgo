@@ -4,12 +4,12 @@ import type { DeliveryBooking } from '@/types';
 import { Avatar, Button, StatusBadge } from '@/components/ui';
 import { AdminHeader, ChipGroup, Kv, MiniSelect, Panel, SearchField, Th, Tick, ToolBtn, tableCls } from '@/components/admin/kit';
 import { CityMap } from '@/components/admin/CityMap';
-import { deliveryEta, fleet, stageIndex, stageLabel, telHref } from '@/components/admin/data';
-import { useDeliveries } from '@/hooks/useData';
+import { deliveryEta, stageIndex, stageLabel, telHref } from '@/components/admin/data';
+import { useDeliveries, useDrivers } from '@/hooks/useData';
 import { useInterval, useDebounced, usePageMeta } from '@/hooks';
 import { useToast } from '@/context/ToastContext';
-import { deliveryService } from '@/services/api';
-import { deliveryStages } from '@/data/seed';
+import { deliveryService, paymentService } from '@/services/api';
+import { deliveryStages } from '@/config/stages';
 import { deliveryCategories, findDeliveryCategory } from '@/data/services';
 import { DEFAULT_CITY, activeCities, cityName, junctionLabel } from '@/config/locations';
 import { cn, formatDate, formatTime, naira, titleCase, todayISO } from '@/utils';
@@ -25,6 +25,7 @@ const URGENCY = [
 export default function DispatchPage() {
   usePageMeta('Delivery dispatch');
   const deliveries = useDeliveries();
+  const fleet = useDrivers().filter((r) => r.active !== false);
   const toast = useToast();
   const [now, setNow] = useState(() => Date.now());
   useInterval(() => setNow(Date.now()), 30_000);
@@ -70,7 +71,7 @@ export default function DispatchPage() {
       deliveryService.advance(id);
       n++;
     });
-    toast({ title: n ? `Advanced ${n} deliver${n === 1 ? 'y' : 'ies'}` : 'Nothing to advance', body: n ? 'Customers notified in-app (demo).' : 'Selected deliveries are completed or cancelled.', tone: n ? 'success' : 'info' });
+    toast({ title: n ? `Advanced ${n} deliver${n === 1 ? 'y' : 'ies'}` : 'Nothing to advance', body: n ? 'Customers are notified automatically.' : 'Selected deliveries are completed or cancelled.', tone: n ? 'success' : 'info' });
   };
 
   const assign = (ids: string[], riderId: string) => {
@@ -79,10 +80,9 @@ export default function DispatchPage() {
     ids.forEach((id) => {
       const d = deliveries.find((x) => x.id === id);
       if (!d || d.stage === 'delivered' || d.status === 'cancelled') return;
-      deliveryService.update(id, { rider });
-      if (d.stage === 'received') deliveryService.advance(id);
+      deliveryService.assignRider(id, rider);
     });
-    toast({ title: 'Rider assigned', body: `${rider.name} → ${ids.length} deliver${ids.length === 1 ? 'y' : 'ies'} (demo dispatch).` });
+    toast({ title: 'Rider assigned', body: `${rider.name} → ${ids.length} deliver${ids.length === 1 ? 'y' : 'ies'}.` });
   };
 
   const visibleIds = filtered.map((x) => x.d.id);
@@ -96,7 +96,7 @@ export default function DispatchPage() {
 
   return (
     <div className="mx-auto max-w-[1440px]">
-      <AdminHeader eyebrow="Logistics" title="Delivery dispatch" description="Live board of parcel, market and business deliveries. Assign riders, advance stages and watch delays — positions and ETAs are simulated.">
+      <AdminHeader eyebrow="Logistics" title="Delivery dispatch" description="Live board of parcel, market and business deliveries. Assign riders, advance stages and watch delays. Every change reaches the customer instantly.">
         <dl className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {[
             { label: 'Open deliveries', value: stats.open, icon: <Package className="size-4" /> },
@@ -237,6 +237,9 @@ function EtaCell({ eta, d }: { eta: ReturnType<typeof deliveryEta>; d: DeliveryB
 }
 
 function DeliveryDetail({ d, eta, onAdvance, onAssign }: { d: DeliveryBooking; eta: ReturnType<typeof deliveryEta>; onAdvance: () => void; onAssign: (riderId: string) => void }) {
+  const toast = useToast();
+  const [paying, setPaying] = useState(false);
+  const fleet = useDrivers().filter((r) => r.active !== false);
   const [rider, setRider] = useState(d.rider?.id ?? '');
   const idx = stageIndex(d.stage);
   return (
@@ -267,13 +270,32 @@ function DeliveryDetail({ d, eta, onAdvance, onAssign }: { d: DeliveryBooking; e
         <Kv label="Fare (estimate)">{naira(d.fare.total)}</Kv>
       </dl>
       <div className="mt-3 flex items-end gap-2">
-        <MiniSelect className="flex-1" label="Rider" srLabel={false} value={rider} onChange={(e) => setRider(e.target.value)} options={[{ value: '', label: 'Select rider…' }, ...fleet.map((r) => ({ value: r.id, label: `${r.name} · ${r.rating}★` }))]} />
+        <MiniSelect className="flex-1" label="Rider" srLabel={false} value={rider} onChange={(e) => setRider(e.target.value)} options={[{ value: '', label: 'Select rider…' }, ...fleet.map((r) => ({ value: r.id, label: `${r.name}${r.status === 'available' ? ' · available' : ''}` }))]} />
         <Button size="sm" variant="outline" className="h-10" disabled={!rider || rider === d.rider?.id || !eta.open} onClick={() => onAssign(rider)}>Assign</Button>
       </div>
       <div className="mt-3 flex gap-2">
         <Button size="sm" variant="brand" block disabled={!eta.open} iconLeft={<ChevronsRight className="size-4" />} onClick={onAdvance}>{eta.open && idx < deliveryStages.length - 1 ? `Advance to “${deliveryStages[idx + 1].label}”` : 'Completed'}</Button>
         {d.rider && <a href={telHref(d.rider.phone)} aria-label={`Call ${d.rider.name}`} className="grid size-9 shrink-0 place-items-center rounded-xl border border-line text-text-2 hover:text-brand-700"><Phone className="size-4" /></a>}
       </div>
+      {d.paymentStatus === 'paid' ? (
+        <p className="mt-3 rounded-lg bg-ok-bg px-3 py-2 text-xs font-semibold text-ok">Payment recorded</p>
+      ) : d.status !== 'cancelled' && (
+        <Button
+          size="sm"
+          variant="outline"
+          block
+          className="mt-3"
+          loading={paying}
+          onClick={async () => {
+            setPaying(true);
+            const r = await paymentService.record({ bookingReference: d.reference, amount: d.fare.total, method: 'cash', description: `Delivery · ${d.reference}`, userId: d.userId });
+            setPaying(false);
+            toast(r.ok ? { title: 'Payment recorded', body: `${naira(d.fare.total)} for ${d.reference}` } : { title: 'Could not record payment', body: r.error, tone: 'error' });
+          }}
+        >
+          Record {naira(d.fare.total)} received
+        </Button>
+      )}
     </div>
   );
 }

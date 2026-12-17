@@ -14,6 +14,10 @@ const Motorcycle = lazy(() => import('@/pages/services/Motorcycle'));
 const Tricycle = lazy(() => import('@/pages/services/Tricycle'));
 const Shuttle = lazy(() => import('@/pages/services/Shuttle'));
 const DeliveryServices = lazy(() => import('@/pages/services/DeliveryServices'));
+const Interstate = lazy(() => import('@/pages/services/Interstate'));
+const Marketplace = lazy(() => import('@/pages/market/Marketplace'));
+const MarketCheckout = lazy(() => import('@/pages/market/MarketCheckout'));
+const MarketTrack = lazy(() => import('@/pages/market/MarketTrack'));
 const RideBooking = lazy(() => import('@/pages/booking/RideBooking'));
 const DeliveryBooking = lazy(() => import('@/pages/booking/DeliveryBooking'));
 const Checkout = lazy(() => import('@/pages/booking/Checkout'));
@@ -31,6 +35,7 @@ const NotFound = lazy(() => import('@/pages/NotFound'));
 /* Auth */
 const Login = lazy(() => import('@/pages/auth/Login'));
 const Register = lazy(() => import('@/pages/auth/Register'));
+const AdminLogin = lazy(() => import('@/pages/auth/AdminLogin'));
 
 /* Customer dashboard */
 const DashOverview = lazy(() => import('@/pages/dashboard/Overview'));
@@ -44,6 +49,7 @@ const DashAddresses = lazy(() => import('@/pages/dashboard/Addresses'));
 const DashRewards = lazy(() => import('@/pages/dashboard/Rewards'));
 const DashSupport = lazy(() => import('@/pages/dashboard/Support'));
 const DashProfile = lazy(() => import('@/pages/dashboard/Profile'));
+const DashMarketOrders = lazy(() => import('@/pages/dashboard/MarketOrders'));
 
 /* Admin console */
 const AdminOverview = lazy(() => import('@/pages/admin/Overview'));
@@ -53,6 +59,7 @@ const AdminQuotes = lazy(() => import('@/pages/admin/Quotes'));
 const AdminMerchants = lazy(() => import('@/pages/admin/Merchants'));
 const AdminFleet = lazy(() => import('@/pages/admin/Fleet'));
 const AdminSupport = lazy(() => import('@/pages/admin/Support'));
+const AdminMarketOrders = lazy(() => import('@/pages/admin/MarketOrders'));
 
 export default function AppRoutes() {
   return (
@@ -66,6 +73,11 @@ export default function AppRoutes() {
           <Route path="services/tricycle" element={<Tricycle />} />
           <Route path="services/shuttle" element={<Shuttle />} />
           <Route path="services/delivery" element={<DeliveryServices />} />
+          <Route path="interstate" element={<Interstate />} />
+          <Route path="marketplace" element={<Marketplace />} />
+          <Route path="marketplace/checkout" element={<MarketCheckout />} />
+          <Route path="marketplace/track" element={<MarketTrack />} />
+          <Route path="marketplace/track/:reference" element={<MarketTrack />} />
           <Route path="booking" element={<RideBooking />} />
           <Route path="delivery" element={<DeliveryBooking />} />
           <Route path="checkout/:reference" element={<Checkout />} />
@@ -83,6 +95,7 @@ export default function AppRoutes() {
 
         <Route path="login" element={<Login />} />
         <Route path="register" element={<Register />} />
+        <Route path="admin/login" element={<AdminLogin />} />
 
         <Route path="dashboard" element={<DashboardLayout />}>
           <Route index element={<DashOverview />} />
@@ -90,6 +103,7 @@ export default function AppRoutes() {
           <Route path="bookings/:id" element={<DashBookingDetail />} />
           <Route path="deliveries" element={<DashDeliveries />} />
           <Route path="deliveries/:id" element={<DashDeliveryDetail />} />
+          <Route path="market-orders" element={<DashMarketOrders />} />
           <Route path="payments" element={<DashPayments />} />
           <Route path="notifications" element={<DashNotifications />} />
           <Route path="addresses" element={<DashAddresses />} />
@@ -102,6 +116,7 @@ export default function AppRoutes() {
           <Route index element={<AdminOverview />} />
           <Route path="bookings" element={<AdminBookings />} />
           <Route path="dispatch" element={<AdminDispatch />} />
+          <Route path="market" element={<AdminMarketOrders />} />
           <Route path="quotes" element={<AdminQuotes />} />
           <Route path="merchants" element={<AdminMerchants />} />
           <Route path="fleet" element={<AdminFleet />} />

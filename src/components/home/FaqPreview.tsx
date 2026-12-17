@@ -12,7 +12,7 @@ export function FaqPreview() {
         <div className="lg:sticky lg:top-28 lg:self-start">
           <Reveal><span className="eyebrow">FAQ</span></Reveal>
           <Reveal delay={0.05}>
-            <h2 id="faq-title" className="mt-5 text-3xl leading-[1.1] font-bold text-ink-900 sm:text-4xl">Questions, answered.</h2>
+            <h2 id="faq-title" className="font-headline mt-5 text-3xl leading-[1.1] text-ink-900 sm:text-4xl">Questions, answered.</h2>
           </Reveal>
           <Reveal delay={0.1}>
             <p className="mt-4 text-lg text-text-2">The essentials on booking, deliveries and market pickups. Still curious? Our team is a message away.</p>

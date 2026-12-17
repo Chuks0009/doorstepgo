@@ -31,7 +31,7 @@ export function ServiceCTA({
           <div className="grid items-stretch lg:grid-cols-[1.3fr_1fr]">
             <div className="relative p-8 sm:p-12 lg:p-14">
               <span className="eyebrow-dark">{eyebrow}</span>
-              <h2 className="mt-5 max-w-xl text-3xl leading-[1.08] font-extrabold text-balance sm:text-4xl lg:text-5xl">{title}</h2>
+              <h2 className="font-headline mt-5 max-w-xl text-3xl leading-[1.12] text-balance sm:text-4xl lg:text-5xl">{title}</h2>
               {body && <p className="mt-4 max-w-lg text-base leading-relaxed text-white/70 sm:text-lg">{body}</p>}
               <div className="mt-8 flex flex-wrap gap-3">
                 {actions}

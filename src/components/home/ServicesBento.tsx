@@ -55,7 +55,7 @@ export function ServicesBento() {
             );
           })}
         </div>
-        <p className="mt-4 text-xs text-muted">“From” prices are illustrative estimates; your fare is calculated before you book.</p>
+        <p className="mt-4 text-xs text-muted">“From” prices are starting estimates; your fare is calculated before you book.</p>
       </div>
     </section>
   );

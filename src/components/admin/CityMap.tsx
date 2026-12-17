@@ -1,6 +1,6 @@
 /* Stylised SVG city map for dispatch — no external map API.
    Areas are projected from approximate lat/lng; routes are drawn as curves
-   and rider markers are interpolated by delivery stage (simulated). */
+   and rider markers are interpolated by delivery stage (approximate). */
 import { useMemo } from 'react';
 import type { Area, LocationPoint } from '@/types';
 import { findCity, findJunction } from '@/config/locations';
@@ -70,7 +70,7 @@ export function CityMap({ cityId, markers, selected, onSelect, className }: { ci
 
   return (
     <div className={cn('relative overflow-hidden rounded-2xl bg-ink-950', className)}>
-      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={`Stylised dispatch map of ${city.name} with ${markers.length} active deliveries (simulated positions)`}>
+      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={`Stylised dispatch map of ${city.name} with ${markers.length} active deliveries (approximate positions by stage)`}>
         <defs>
           <pattern id="map-grid" width="32" height="32" patternUnits="userSpaceOnUse">
             <path d="M32 0H0V32" fill="none" stroke="rgb(255 255 255 / 0.05)" />
@@ -140,7 +140,7 @@ export function CityMap({ cityId, markers, selected, onSelect, className }: { ci
           );
         })}
       </svg>
-      <div className="pointer-events-none absolute top-3 left-3 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/80 backdrop-blur">{city.name} · stylised map (simulated positions)</div>
+      <div className="pointer-events-none absolute top-3 left-3 rounded-lg bg-white/10 px-2.5 py-1 text-[11px] font-semibold text-white/80 backdrop-blur">{city.name} · approximate positions by stage</div>
       <ul className="pointer-events-none absolute right-3 bottom-3 flex flex-wrap gap-3 rounded-lg bg-ink-900/80 px-2.5 py-1.5 text-[10.5px] text-white/75 backdrop-blur">
         <li className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full border-2 border-brand-300" />Pickup</li>
         <li className="inline-flex items-center gap-1.5"><span className="size-2 rounded-[2px] border-2 border-go-400" />Drop-off</li>

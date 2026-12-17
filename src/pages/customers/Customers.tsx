@@ -46,7 +46,7 @@ function LoyaltyTiers() {
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="flex items-center gap-2 text-sm font-bold text-go-600"><Crown className="size-4" aria-hidden /> Loyalty tiers</p>
-          <h3 className="mt-1 text-2xl font-bold text-ink-900">Every trip moves you up</h3>
+          <h3 className="font-display mt-1 text-2xl font-bold text-ink-900">Every trip moves you up</h3>
           <p className="mt-1 text-sm text-text-2">1 point per {naira(1 / loyalty.pointsPerNaira)} spent · 1 point = {naira(loyalty.redeemRate)} off.</p>
         </div>
         <DemoChip>Try the slider</DemoChip>
@@ -84,7 +84,7 @@ function LoyaltyTiers() {
           );
         })}
       </ol>
-      <p className="mt-4 text-xs text-muted">Tier perks are illustrative and may change. Track real points in your <Link to="/dashboard/rewards" className="font-semibold text-brand-700 hover:underline">rewards dashboard</Link>.</p>
+      <p className="mt-4 text-xs text-muted">Tier perks may change. Track real points in your <Link to="/dashboard/rewards" className="font-semibold text-brand-700 hover:underline">rewards dashboard</Link>.</p>
     </div>
   );
 }
@@ -199,7 +199,7 @@ export default function CustomersPage() {
                   ))}
                 </div>
                 <div className="mt-4 flex items-center justify-between rounded-2xl bg-ink-950 px-5 py-4 text-white">
-                  <span className="text-sm text-white/70">Total (illustrative)</span>
+                  <span className="text-sm text-white/70">Total (estimate)</span>
                   <span className="font-display text-2xl font-bold tabular-nums">{naira(375900)}</span>
                 </div>
                 <div className="mt-4 flex flex-wrap gap-2 text-xs">
@@ -241,8 +241,8 @@ export default function CustomersPage() {
               <article className="noise relative flex h-full flex-col overflow-hidden rounded-3xl bg-ink-950 p-6 text-white sm:p-8">
                 <Orbs />
                 <span className="grid size-14 place-items-center rounded-2xl bg-go-sheen shadow-glow-go"><Gift className="size-7" aria-hidden /></span>
-                <h3 className="mt-6 text-2xl font-bold">Give {naira(loyalty.referralReward)}, get {naira(loyalty.referralReward)}</h3>
-                <p className="mt-2 text-white/70">Invite friends with your referral code. When they complete their first trip, you both get {naira(loyalty.referralReward)} in ride credit (demo programme).</p>
+                <h3 className="font-headline mt-6 text-2xl">Invite a friend, earn {loyalty.referralReward} points</h3>
+                <p className="mt-2 text-white/70">Invite friends with your referral code. When they complete their first trip or delivery, you get {loyalty.referralReward} loyalty points — worth {naira(loyalty.referralReward * loyalty.redeemRate)} off.</p>
                 <ol className="mt-6 space-y-3 text-sm">
                   {['Share your code from the dashboard', 'Friend books their first ride or delivery', 'Credit lands in both accounts'].map((s, i) => (
                     <li key={s} className="flex items-center gap-3"><span className="grid size-7 shrink-0 place-items-center rounded-full bg-white/10 font-bold text-go-300">{i + 1}</span>{s}</li>
@@ -291,7 +291,7 @@ export default function CustomersPage() {
             <div className="grid gap-10 lg:grid-cols-[1.1fr_1fr] lg:items-center">
               <div>
                 <span className="eyebrow-dark">Customer support</span>
-                <h2 className="mt-4 text-3xl font-bold sm:text-4xl">Stuck? Talk to a real person.</h2>
+                <h2 className="font-headline mt-4 text-3xl sm:text-4xl">Stuck? Talk to a real person.</h2>
                 <p className="mt-3 max-w-lg text-white/80">{site.supportNote}</p>
                 <ul className="mt-5 space-y-1 text-sm text-white/80">
                   {site.hours.map((h) => <li key={h.days}><strong className="text-white">{h.days}</strong> · {h.time}</li>)}

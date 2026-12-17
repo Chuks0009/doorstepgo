@@ -81,7 +81,7 @@ export default function ServicesOverview() {
               <span className="grid size-14 place-items-center rounded-2xl bg-white/15 backdrop-blur"><Briefcase className="size-7" aria-hidden /></span>
               <div>
                 <p className="text-xs font-bold tracking-[0.14em] text-white/70 uppercase">Business transportation</p>
-                <h3 className="mt-1 text-2xl font-bold sm:text-3xl">Staff shuttles, executive transfers & logistics contracts</h3>
+                <h3 className="font-headline mt-1 text-2xl sm:text-3xl">Staff shuttles, executive transfers & logistics contracts</h3>
                 <p className="mt-2 max-w-2xl text-white/80">Dedicated riders and vehicles, monthly invoicing, team accounts and trip reports — tailored to how your organisation moves.</p>
               </div>
               <ButtonLink to="/request-quote?type=business" variant="white" size="lg" iconRight={<ArrowRight className="size-5" aria-hidden />}>Request a business quote</ButtonLink>
@@ -110,7 +110,7 @@ export default function ServicesOverview() {
                 <div aria-hidden className="absolute inset-0 bg-gradient-to-t from-ink-950 via-ink-950/50 to-transparent" />
                 <div className="absolute inset-x-0 bottom-0 p-6 sm:p-8">
                   <p className="text-xs font-bold tracking-[0.14em] text-go-300 uppercase">We recommend</p>
-                  <h3 className="mt-1 text-2xl font-bold sm:text-3xl">{recService.title}</h3>
+                  <h3 className="font-headline mt-1 text-2xl sm:text-3xl">{recService.title}</h3>
                   <p className="mt-2 max-w-md text-sm text-white/75 sm:text-base">{current.why}</p>
                   <div className="mt-5 flex flex-wrap gap-2">
                     <ButtonLink to={recService.to} variant="go" iconRight={<ArrowRight className="size-4" aria-hidden />}>Explore {recService.title}</ButtonLink>
@@ -170,7 +170,7 @@ export default function ServicesOverview() {
             <ButtonLink to="/services/motorcycle#estimator" variant="ink" iconLeft={<Calculator className="size-4" aria-hidden />}>Estimate a ride</ButtonLink>
             <ButtonLink to="/services/delivery#estimator" variant="outline" iconLeft={<Calculator className="size-4" aria-hidden />}>Estimate a delivery</ButtonLink>
           </Reveal>
-          <p className="mt-4 text-center text-xs text-muted">Rates shown are illustrative demonstration values.</p>
+          <p className="mt-4 text-center text-xs text-muted">Rates shown are starting estimates; your exact fare is shown before you book.</p>
         </div>
       </section>
 
@@ -196,7 +196,7 @@ export default function ServicesOverview() {
                       <p className="flex items-center gap-2 font-display text-lg font-bold text-ink-900"><MapPin className={cn('size-4', c.active ? 'text-go-500' : 'text-muted')} aria-hidden /> {c.name}</p>
                       <p className="text-sm text-muted">{c.state}, {c.country}</p>
                     </div>
-                    <span className={cn('rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase', c.active ? 'bg-ok-bg text-ok' : 'bg-surface-2 text-muted')}>{c.active ? 'Live (demo)' : 'Coming soon'}</span>
+                    <span className={cn('rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase', c.active ? 'bg-ok-bg text-ok' : 'bg-surface-2 text-muted')}>{c.active ? 'Live' : 'Coming soon'}</span>
                   </div>
                   {c.active && <p className="mt-3 text-[13px] text-text-2">{c.areas.length} areas · {junctions} junctions</p>}
                 </Reveal>

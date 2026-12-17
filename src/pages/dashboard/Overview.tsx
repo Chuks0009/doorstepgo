@@ -5,7 +5,7 @@ import {
   ArrowRight, ArrowUpRight, Bike, Briefcase, CalendarClock, ChevronRight, Coins, FileText, Headset, House, MapPin, Package, Plus,
   Radar, ShoppingBasket, Sparkles, Star, Store, TicketPercent, TrendingUp, Wallet,
 } from 'lucide-react';
-import { Avatar, ButtonLink, DemoNotice, EmptyState, ExternalButton, Icon, StatusBadge, WhatsappGlyph } from '@/components/ui';
+import { Avatar, ButtonLink, InfoNote, EmptyState, ExternalButton, Icon, StatusBadge, WhatsappGlyph } from '@/components/ui';
 import { DashPageHeader } from '@/components/dashboard/DashPageHeader';
 import { ActiveTripCard } from '@/components/dashboard/ActiveTripCard';
 import { BarChart } from '@/components/dashboard/charts';
@@ -53,7 +53,7 @@ export default function OverviewPage() {
     const monthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
     const tripsMonth = bookings.filter((b) => b.date.startsWith(monthKey) && b.status !== 'cancelled').length;
     const deliveriesDone = deliveries.filter((d) => d.status === 'completed').length;
-    const paid = payments.filter((p) => p.status === 'paid_demo' || p.status === 'pending');
+    const paid = payments.filter((p) => p.status === 'paid' || p.status === 'pending');
     const spend = paid.reduce((s, p) => s + p.amount, 0);
 
     // Weekly spend for the last 8 weeks
@@ -127,7 +127,7 @@ export default function OverviewPage() {
             <div className="relative overflow-hidden rounded-3xl bg-ink-radial p-7 text-white">
               <div aria-hidden className="absolute -top-20 -right-10 size-64 rounded-full bg-go-500/25 blur-[90px]" />
               <p className="eyebrow-dark">Nothing in motion</p>
-              <h2 className="mt-3 text-2xl font-bold">Ready when you are.</h2>
+              <h2 className="font-headline mt-3 text-2xl">Ready when you are.</h2>
               <p className="mt-1 max-w-md text-white/65">Book a ride or send a package — live status, rider details and ETA will show up right here.</p>
               <div className="mt-5 flex flex-wrap gap-2">
                 <ButtonLink to="/booking">Book a ride</ButtonLink>
@@ -140,14 +140,14 @@ export default function OverviewPage() {
           <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
             <StatTile label="Trips this month" value={data.tripsMonth} sub={`${bookings.length} rides all time`} icon={<Bike />} accent="go" />
             <StatTile label="Deliveries done" value={data.deliveriesDone} sub={`${deliveries.length} booked all time`} icon={<Package />} accent="brand" />
-            <StatTile label="Total spend" value={naira(data.spend)} sub={`${data.paidCount} payments · demo`} icon={<Wallet />} accent="ink" />
+            <StatTile label="Total spend" value={naira(data.spend)} sub={`${data.paidCount} payment${data.paidCount === 1 ? '' : 's'}`} icon={<Wallet />} accent="ink" />
             <StatTile label="Loyalty points" value={user.loyaltyPoints.toLocaleString()} sub={`${loyal.current.name} member`} icon={<Coins />} accent="ok" />
           </div>
 
           {/* Spend chart */}
           <Panel
             title="Spending"
-            subtitle="Weekly total of simulated payments, last 8 weeks"
+            subtitle="Weekly total of recorded payments, last 8 weeks"
             icon={<TrendingUp />}
             action={<Link to="/dashboard/payments" className="inline-flex min-h-9 items-center gap-1 rounded-lg px-2 text-sm font-semibold text-brand-700 hover:bg-brand-50">Payments <ChevronRight className="size-4" aria-hidden /></Link>}
           >
@@ -346,7 +346,7 @@ export default function OverviewPage() {
             <p className="mt-3 text-xs text-muted">{site.hours[0].days}: {site.hours[0].time}</p>
           </section>
 
-          <DemoNotice compact />
+          <InfoNote compact />
         </div>
       </div>
     </div>

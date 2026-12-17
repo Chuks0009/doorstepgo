@@ -298,7 +298,7 @@ export function Heatmap({ rows, cols, values, title, unit = 'requests' }: { rows
       {hover && (
         <Tip x={labelW + hover[1] * (cell + gap) + cell / 2} y={hover[0] * (cellH + gap)} width={width}>
           <p className="font-semibold">{rows[hover[0]]} · {cols[hover[1]]}:00</p>
-          <p className="text-white/70"><span className="font-semibold text-white tabular-nums">{values[hover[0]][hover[1]]}</span> {unit} (demo)</p>
+          <p className="text-white/70"><span className="font-semibold text-white tabular-nums">{values[hover[0]][hover[1]]}</span> {unit}</p>
         </Tip>
       )}
       <div className="mt-2 flex items-center justify-end gap-2 text-[10px] text-muted">

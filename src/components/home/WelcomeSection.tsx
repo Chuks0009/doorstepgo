@@ -22,7 +22,7 @@ export function WelcomeSection() {
         <div>
           <Reveal><span className="eyebrow">Welcome to {site.name}</span></Reveal>
           <Reveal delay={0.05}>
-            <h2 id="welcome-title" className="mt-5 text-3xl leading-[1.12] font-bold text-balance text-ink-900 sm:text-4xl lg:text-[2.9rem]">
+            <h2 id="welcome-title" className="font-headline mt-5 text-3xl leading-[1.12] text-balance text-ink-900 sm:text-4xl lg:text-[2.9rem]">
               The everyday way to <span className="slash-go relative z-0">move</span> around Awka — and get things moved <span className="text-gradient-brand">for you.</span>
             </h2>
           </Reveal>

@@ -1,5 +1,23 @@
 @import 'tailwindcss';
 
+/* ---------------------------------------------------------------------
+   Typography
+   · Boldonse          → headlines only (page titles, hero + section titles).
+   · Plus Jakarta Sans → everything else: body, UI, card titles, numbers, forms.
+   Boldonse is self-hosted and normalised: at the same font-size its capitals
+   are ~1.6× taller than Jakarta's, so size-adjust brings it in line and the
+   existing text-* scale keeps working. It ships one weight only, so faux-bold
+   synthesis is disabled wherever it is used.
+   --------------------------------------------------------------------- */
+@font-face {
+  font-family: 'Boldonse';
+  src: url('/fonts/Boldonse-Regular.ttf') format('truetype');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+  size-adjust: 68%;
+}
+
 /* =====================================================================
    DoorstepGo — Design System
    Derived from the brand mark: ink navy wordmark, royal→electric blue "D",
@@ -8,7 +26,10 @@
 
 @theme {
   --font-sans: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
-  --font-display: 'Sora', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  /* Headline face — use via the font-headline utility. */
+  --font-headline: 'Boldonse', 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
+  /* Emphasis face for card titles, prices and stats — heavy Jakarta. */
+  --font-display: 'Plus Jakarta Sans', ui-sans-serif, system-ui, sans-serif;
 
   /* Ink (navy) */
   --color-ink-950: #050b22;
@@ -129,7 +150,11 @@
   }
   h1, h2, h3, h4, .font-display {
     font-family: var(--font-display);
-    letter-spacing: -0.025em;
+    letter-spacing: -0.02em;
+  }
+  /* Every page title is a Boldonse headline. */
+  h1 {
+    font-family: var(--font-headline);
   }
   ::selection {
     background: var(--color-go-500);
@@ -243,6 +268,15 @@
   .scrollbar-none::-webkit-scrollbar { display: none; }
   .preserve-3d { transform-style: preserve-3d; }
   .perspective { perspective: 1200px; }
+}
+
+/* Boldonse headline: single weight, no faux bold, airy enough for its tall x-height. */
+@utility font-headline {
+  font-family: var(--font-headline);
+  font-weight: 400;
+  font-synthesis: none;
+  letter-spacing: 0;
+  text-transform: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

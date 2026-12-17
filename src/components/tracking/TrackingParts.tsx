@@ -3,7 +3,8 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, Copy, IdCard, MessageCircle, Phone, Search, SearchX, Star } from 'lucide-react';
 import type { Driver, TimelineEvent } from '@/types';
-import { Avatar, Badge, Button, ButtonLink } from '@/components/ui';
+import { Avatar, Badge, Button, ButtonLink, ExternalButton } from '@/components/ui';
+import { site } from '@/config/site';
 import { useToast } from '@/context/ToastContext';
 import { cn, formatDateTime, maskPhone } from '@/utils';
 
@@ -30,7 +31,7 @@ export function useCopy() {
   return { copied, copy };
 }
 
-export const REF_PATTERN = (prefix: 'RD' | 'DL') => new RegExp(`^DSG-${prefix}-[A-Z0-9]{4}-[A-Z0-9]{4}$`, 'i');
+export const REF_PATTERN = (prefix: 'RD' | 'DL' | 'MK') => new RegExp(`^DSG-${prefix}-[A-Z0-9]{4}-[A-Z0-9]{4}$`, 'i');
 
 /* ---------- Reference lookup ---------- */
 export function TrackLookup({
@@ -40,7 +41,7 @@ export function TrackLookup({
   onSubmit,
   label,
 }: {
-  prefix: 'RD' | 'DL';
+  prefix: 'RD' | 'DL' | 'MK';
   samples: { ref: string; note: string }[];
   initial?: string;
   onSubmit: (ref: string) => void;
@@ -88,7 +89,7 @@ export function TrackLookup({
         {error ? (
           <p id={`${id}-err`} role="alert" className="w-full text-sm font-medium text-red-300">{error}</p>
         ) : (
-          <p id={`${id}-hint`} className="text-xs font-medium text-white/55">Try a demo reference:</p>
+          <p id={`${id}-hint`} className="text-xs font-medium text-white/55">Your reference is in your confirmation and dashboard.</p>
         )}
         {samples.map((s) => (
           <button
@@ -159,7 +160,6 @@ export function TrackingTimeline({ events, current, descriptions = {}, cancelled
 
 /* ---------- Driver / rider card ---------- */
 export function DriverCard({ driver, role, pendingText }: { driver?: Driver; role: 'Rider' | 'Driver'; pendingText: string }) {
-  const toast = useToast();
   if (!driver) {
     return (
       <div className="card p-5">
@@ -177,7 +177,7 @@ export function DriverCard({ driver, role, pendingText }: { driver?: Driver; rol
       </div>
     );
   }
-  const demo = (what: string) => toast({ title: `${what} is simulated`, body: `In this demo we don't connect you to ${driver.name.split(' ')[0]}. Number shown: ${maskPhone(driver.phone.replace(/\s/g, ''))}.`, tone: 'info' });
+  const phone = driver.phone?.replace(/[^\d+]/g, '') ?? '';
   return (
     <div className="card overflow-hidden">
       <div className="relative bg-ink-radial p-5 text-white">
@@ -188,7 +188,7 @@ export function DriverCard({ driver, role, pendingText }: { driver?: Driver; rol
             <p className="text-xs font-bold tracking-[0.14em] text-go-300 uppercase">Your {role.toLowerCase()}</p>
             <p className="truncate font-display text-lg font-bold">{driver.name}</p>
             <p className="flex items-center gap-1.5 text-sm text-white/70">
-              <Star className="size-3.5 fill-go-500 text-go-500" aria-hidden /> <span className="font-semibold text-white">{driver.rating.toFixed(2)}</span> · {driver.trips.toLocaleString()} trips
+              {driver.trips > 0 ? <><Star className="size-3.5 fill-go-500 text-go-500" aria-hidden /> <span className="font-semibold text-white">{driver.rating.toFixed(2)}</span> · {driver.trips.toLocaleString()} trips</> : <>New {site.name} partner</>}
             </p>
           </div>
         </div>
@@ -204,11 +204,17 @@ export function DriverCard({ driver, role, pendingText }: { driver?: Driver; rol
           </span>
         </div>
         <p className="flex items-center gap-2 rounded-xl bg-surface-2 px-3 py-2 text-xs text-text-2">
-          <IdCard className="size-4 shrink-0 text-brand-600" aria-hidden /> ID details shown for demo — always match the plate before you hand over or hop on.
+          <IdCard className="size-4 shrink-0 text-brand-600" aria-hidden /> Always match the name and plate before you hand over or hop on.
         </p>
         <div className="grid grid-cols-2 gap-2">
-          <Button variant="outline" iconLeft={<Phone className="size-4" />} onClick={() => demo('Calling')}>Call</Button>
-          <Button variant="soft" iconLeft={<MessageCircle className="size-4" />} onClick={() => demo('Messaging')}>Message</Button>
+          {phone ? (
+            <>
+              <ExternalButton variant="outline" href={`tel:${phone}`} iconLeft={<Phone className="size-4" />} aria-label={`Call ${driver.name} on ${maskPhone(phone)}`}>Call</ExternalButton>
+              <ExternalButton variant="soft" href={`sms:${phone}`} iconLeft={<MessageCircle className="size-4" />} aria-label={`Text ${driver.name}`}>Message</ExternalButton>
+            </>
+          ) : (
+            <p className="col-span-2 text-center text-xs text-muted">Contact details appear here once your {role.toLowerCase()} is on the way.</p>
+          )}
         </div>
       </div>
     </div>
@@ -220,9 +226,9 @@ export function TrackNotFound({ reference, samples, onPick, kind }: { reference:
   return (
     <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="card mx-auto max-w-2xl p-8 text-center sm:p-10" role="alert">
       <span className="mx-auto grid size-16 place-items-center rounded-2xl bg-crit-bg text-crit"><SearchX className="size-7" aria-hidden /></span>
-      <h2 className="mt-5 text-2xl font-bold text-ink-900">We couldn't find that {kind}</h2>
+      <h2 className="font-headline mt-5 text-2xl text-ink-900">We couldn't find that {kind}</h2>
       <p className="mx-auto mt-2 max-w-md text-text-2">
-        No {kind} with reference <span className="font-mono font-semibold text-ink-900">{reference}</span> exists in this browser. Check for typos — references use letters and numbers only (no O, I, 0 or 1 confusion) — or try a demo reference.
+        No {kind} with reference <span className="font-mono font-semibold text-ink-900">{reference}</span> was found. Check for typos — references use letters and numbers only (no O, I, 0 or 1 confusion).
       </p>
       <div className="mt-6 flex flex-wrap justify-center gap-2">
         {samples.map((s) => (

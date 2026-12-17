@@ -1,19 +1,18 @@
 import { useId, useState, type InputHTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'framer-motion';
-import { ArrowLeft, Eye, EyeOff, FlaskConical, Quote } from 'lucide-react';
-import { FieldShell, Logo, SmartImage, Stars } from '@/components/ui';
+import { ArrowLeft, Check, Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { FieldShell, Logo, SmartImage } from '@/components/ui';
 import { images, img } from '@/data/images';
-import { testimonials } from '@/data/content';
 import { site } from '@/config/site';
 import { useInterval, usePrefersReducedMotion } from '@/hooks';
 import { cn } from '@/utils';
 
 const slides = [
-  { image: images.hero[0], headline: 'Beat the traffic.', sub: 'Motorcycle rides that weave through the city — fare shown upfront.', t: testimonials[1] },
-  { image: images.delivery[0], headline: 'Doorstep in minutes.', sub: 'Parcels, documents and groceries with live tracking and delivery codes.', t: testimonials[4] },
-  { image: images.market[0], headline: 'Your market, delivered.', sub: 'Send a rider to the market stall — collect, shop and drop.', t: testimonials[0] },
-  { image: images.tricycle[0], headline: 'Keke, on schedule.', sub: 'Recurring school runs and daily commutes, without the haggling.', t: testimonials[2] },
+  { image: images.hero[0], headline: 'Beat the traffic.', sub: 'Motorcycle rides around Awka and Ifite — fare shown upfront.', points: ['See your fare before you book', 'Driver name and plate on every trip', 'Pay on arrival'] },
+  { image: images.delivery[0], headline: 'Doorstep in minutes.', sub: 'Parcels, documents and groceries with live tracking and delivery codes.', points: ['Live status updates', '4-digit code for every hand-over', 'Guest bookings welcome'] },
+  { image: images.market[0], headline: 'Your market, delivered.', sub: 'Send a rider to the market stall — collect, shop and drop.', points: ['Eke Awka and nearby markets', 'Shop from your list or collect paid items', 'Track the order to your door'] },
+  { image: images.tricycle[0], headline: 'Keke, on schedule.', sub: 'Recurring school runs and daily commutes, without the haggling.', points: ['Book ahead for a set time', 'Change or cancel from your dashboard', 'Earn points on every trip'] },
 ];
 
 /** Full-screen split layout for /login and /register (outside MainLayout). */
@@ -60,22 +59,13 @@ export function AuthShell({ children, switchPrompt, switchTo, switchLabel }: { c
           </div>
           <AnimatePresence mode="wait">
             <motion.div key={i} initial={{ opacity: 0, y: 18 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -12 }} transition={{ duration: 0.6, ease: [0.16, 1, 0.3, 1] }}>
-              <h2 className="text-4xl leading-[1.05] font-extrabold xl:text-5xl">{s.headline}</h2>
+              <h2 className="font-headline text-4xl leading-[1.12] xl:text-5xl">{s.headline}</h2>
               <p className="mt-3 max-w-md text-lg text-white/70">{s.sub}</p>
-              <figure className="glass-dark mt-8 max-w-lg rounded-2xl p-5">
-                <Quote className="size-5 text-go-400" aria-hidden />
-                <blockquote className="mt-2 text-[15px] leading-relaxed text-white/90">“{s.t.quote}”</blockquote>
-                <figcaption className="mt-4 flex items-center justify-between gap-3 text-sm">
-                  <span>
-                    <span className="font-semibold">{s.t.name}</span>
-                    <span className="text-white/55"> · {s.t.location}</span>
-                  </span>
-                  <span className="flex items-center gap-2">
-                    <Stars value={s.t.rating} />
-                    <span className="rounded-full bg-white/10 px-2 py-0.5 text-[10px] font-bold tracking-wide text-white/60 uppercase">Demo</span>
-                  </span>
-                </figcaption>
-              </figure>
+              <ul className="glass-dark mt-8 max-w-lg space-y-2.5 rounded-2xl p-5">
+                {s.points.map((p) => (
+                  <li key={p} className="flex items-center gap-2.5 text-[15px] text-white/90"><Check className="size-4 shrink-0 text-go-400" aria-hidden />{p}</li>
+                ))}
+              </ul>
             </motion.div>
           </AnimatePresence>
           <div className="mt-8 flex gap-2" role="group" aria-label="Highlights">
@@ -113,7 +103,7 @@ export function AuthShell({ children, switchPrompt, switchTo, switchLabel }: { c
             <div className="w-full max-w-[440px]">{children}</div>
           </div>
           <footer className="flex flex-col items-center gap-3 border-t border-line px-5 py-5 text-center text-xs text-muted sm:flex-row sm:justify-between sm:px-10 sm:text-left">
-            <p className="flex items-center gap-1.5"><FlaskConical className="size-3.5 shrink-0 text-brand-600" aria-hidden /> Authentication is a local demo — no real accounts are created.</p>
+            <p className="flex items-center gap-1.5"><ShieldCheck className="size-3.5 shrink-0 text-brand-600" aria-hidden /> Secure sign-in. We never share your details.</p>
             <nav aria-label="Legal" className="flex gap-4">
               <Link to="/legal/terms" className="hover:text-ink-900">Terms</Link>
               <Link to="/legal/privacy" className="hover:text-ink-900">Privacy</Link>

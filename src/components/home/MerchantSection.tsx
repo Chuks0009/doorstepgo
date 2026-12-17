@@ -61,7 +61,7 @@ export function MerchantSection() {
         <div className="order-1 lg:order-2">
           <Reveal><span className="eyebrow">Merchant solutions</span></Reveal>
           <Reveal delay={0.05}>
-            <h2 id="merchant-title" className="mt-5 text-3xl leading-[1.1] font-bold text-balance text-ink-900 sm:text-4xl lg:text-[2.75rem]">
+            <h2 id="merchant-title" className="font-headline mt-5 text-3xl leading-[1.1] text-balance text-ink-900 sm:text-4xl lg:text-[2.75rem]">
               Your delivery team, <span className="text-gradient-go">without the overhead.</span>
             </h2>
           </Reveal>
@@ -79,7 +79,7 @@ export function MerchantSection() {
               </Reveal>
             ))}
           </ul>
-          <p className="mt-6 flex items-center gap-2 text-[13px] text-muted"><Check className="size-4 text-ok" aria-hidden /> Cash-on-delivery support is simulated in this demo.</p>
+          <p className="mt-6 flex items-center gap-2 text-[13px] text-muted"><Check className="size-4 text-ok" aria-hidden /> Cash-on-delivery available — riders collect and our team settles with you.</p>
           <Reveal delay={0.3} className="mt-8 flex flex-wrap gap-3">
             <ButtonLink to="/customers/merchants" variant="ink" size="lg" iconRight={<ArrowRight className="size-4" />}>Explore merchant solutions</ButtonLink>
             <ButtonLink to="/request-quote" variant="outline" size="lg">Request a business quote</ButtonLink>

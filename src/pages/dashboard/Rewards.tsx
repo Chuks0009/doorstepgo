@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { motion } from 'framer-motion';
-import { Bike, Check, Coins, Crown, Gift, Package, Share2, Sparkles, TicketPercent, Trophy, UserPlus } from 'lucide-react';
+import { Bike, Check, Coins, Crown, Gift, Package, Share2, TicketPercent, Trophy, UserPlus } from 'lucide-react';
 import { Badge, Button, ExternalButton, WhatsappGlyph } from '@/components/ui';
 import { DashPageHeader } from '@/components/dashboard/DashPageHeader';
 import { CopyButton, Panel, loyaltyStatus } from '@/components/dashboard/shared';
@@ -64,7 +64,7 @@ export default function RewardsPage() {
           <div>
             <p className="eyebrow-dark"><Crown className="size-3.5" aria-hidden /> {status.current.name} member</p>
             <p className="mt-4 font-display text-5xl font-extrabold tracking-tight tabular-nums sm:text-6xl">{user.loyaltyPoints.toLocaleString()}</p>
-            <p className="mt-1 text-white/65">points · worth about {naira(user.loyaltyPoints * loyalty.redeemRate)} off future trips (demo)</p>
+            <p className="mt-1 text-white/65">points · worth about {naira(user.loyaltyPoints * loyalty.redeemRate)} off future trips</p>
             <p className="mt-4 text-sm text-white/80">{status.next ? <>Only <strong className="text-go-300">{status.toNext.toLocaleString()} points</strong> to reach <strong>{status.next.name}</strong>.</> : 'You have reached our top tier — thank you!'}</p>
           </div>
           <div>
@@ -139,7 +139,7 @@ export default function RewardsPage() {
       </div>
 
       <div className="grid gap-6 xl:grid-cols-3">
-        <Panel title="Points history" subtitle="Derived from your completed trips on this device" icon={<Coins />} className="xl:col-span-2" bodyClassName="px-3 pb-3 sm:px-3 sm:pb-3">
+        <Panel title="Points history" subtitle="From your completed trips and deliveries" icon={<Coins />} className="xl:col-span-2" bodyClassName="px-3 pb-3 sm:px-3 sm:pb-3">
           <ul className="divide-y divide-line">
             {history.map((h) => (
               <li key={h.id} className="flex items-center gap-3 px-3 py-3">
@@ -162,14 +162,13 @@ export default function RewardsPage() {
             {[
               [Bike, `1 point for every ${naira(1 / loyalty.pointsPerNaira)} spent on rides`],
               [Package, 'Same rate on deliveries & market pickups'],
-              [UserPlus, `${loyalty.referralReward.toLocaleString()} points per successful referral`],
-              [Sparkles, 'Bonus points during promos and on your birthday'],
+              [UserPlus, `${loyalty.referralReward.toLocaleString()} points when a friend you refer completes their first job`],
             ].map(([I, t], i) => {
               const Ico = I as typeof Bike;
               return <li key={i} className="flex items-start gap-3"><span className="grid size-9 shrink-0 place-items-center rounded-xl bg-surface-2 text-ink-800"><Ico className="size-4" aria-hidden /></span><span className="pt-1.5 text-text-2">{t as string}</span></li>;
             })}
           </ul>
-          <p className="mt-4 rounded-xl bg-brand-50/70 p-3 text-xs text-brand-800">Points and redemption are illustrative in this demo build.</p>
+          <p className="mt-4 rounded-xl bg-brand-50/70 p-3 text-xs text-brand-800">Points are added automatically when a trip or delivery is completed. To redeem, mention your points when you book and our team applies the discount.</p>
         </Panel>
       </div>
     </div>

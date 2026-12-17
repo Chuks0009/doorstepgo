@@ -238,7 +238,7 @@ export default function FaqPage() {
         <div className="container-x">
           <Reveal className="mx-auto max-w-2xl text-center">
             <span className="eyebrow">Still need help?</span>
-            <h2 className="mt-4 text-3xl font-bold text-ink-900 sm:text-4xl">Talk to a real person</h2>
+            <h2 className="font-headline mt-4 text-3xl text-ink-900 sm:text-4xl">Talk to a real person</h2>
             <p className="mt-3 text-text-2">{site.supportNote}</p>
           </Reveal>
           <div className="mt-10 grid gap-4 md:grid-cols-3">
