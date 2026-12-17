@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from '@/lib/router-compat';
 
 /** Scroll to `#hash` targets after a lazy page mounts (runs after scroll-to-top). */
 export function useHashScroll() {

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Bot, RotateCcw, SendHorizontal } from 'lucide-react';
 import { bookingService, deliveryService } from '@/services/api';

@@ -1,6 +1,6 @@
 /* Shared building blocks for company / customer pages (About, Customers, Legal, 404). */
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from '@/lib/router-compat';
 import { motion, useInView, useScroll, useTransform } from 'framer-motion';
 import { Check, Copy } from 'lucide-react';
 import { useCountUp } from '@/hooks';

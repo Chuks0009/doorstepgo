@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, ArrowUpRight, Briefcase, Calculator, Clock, Equal, MapPin, Package, Plus, User, Users, UsersRound, X } from 'lucide-react';
 import { PageHero } from '@/components/layout/PageHero';

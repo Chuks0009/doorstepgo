@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from '@/lib/router-compat';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowDownUp, ChevronRight, Plus, Repeat, RotateCcw, Search } from 'lucide-react';
 import { Button, ButtonLink, EmptyState, Input, Select, StatusBadge, Tabs } from '@/components/ui';

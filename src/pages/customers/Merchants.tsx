@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { Link } from 'react-router-dom';
+import { Link } from '@/lib/router-compat';
 import { motion } from 'framer-motion';
 import {
   ArrowRight, Boxes, BriefcaseBusiness, CalendarClock, ClipboardList, Contact, FileText, Headset, History, ListChecks, MapPinned, Package, Rocket,

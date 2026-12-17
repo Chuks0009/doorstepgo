@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from '@/lib/router-compat';
 import { motion } from 'framer-motion';
 import { ArrowLeft, ArrowRight, Bike, Building2, CircleQuestionMark, House, Info, LayoutDashboard, Package, Phone, Search, Store, Truck, Users } from 'lucide-react';
 import { ButtonLink, Button } from '@/components/ui';

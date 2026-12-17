@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams } from '@/lib/router-compat';
 import { ArrowRight, Cookie, FileText, Lock, Mail, Printer, Scale, TriangleAlert } from 'lucide-react';
 import { PageHero } from '@/components/layout/PageHero';
 import { Button, ButtonLink } from '@/components/ui';

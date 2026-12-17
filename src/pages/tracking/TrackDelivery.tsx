@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '@/lib/router-compat';
 import { motion } from 'framer-motion';
 import {
   ArrowRight, Box, CircleAlert, Clock, Flag, KeyRound, Link2, MapPin, Package, PackageCheck, Route, Search, Share2, Store,

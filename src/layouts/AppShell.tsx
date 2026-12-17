@@ -1,12 +1,11 @@
 import { Suspense, useEffect, useState, type ReactNode } from 'react';
-import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from 'react-router-dom';
+import { Link, NavLink, Navigate, Outlet, useLocation, useNavigate } from '@/lib/router-compat';
 import { motion } from 'framer-motion';
-import { Bell, CloudOff, ExternalLink, LogOut, Menu } from 'lucide-react';
-import { Avatar, Button, Drawer, Icon, Logo } from '@/components/ui';
+import { Bell, ExternalLink, LogOut, Menu } from 'lucide-react';
+import { Avatar, Drawer, Icon, Logo } from '@/components/ui';
 import { PageLoader } from '@/components/layout/PageLoader';
 import { useAuth } from '@/context/AuthContext';
 import { useUnreadCount } from '@/hooks/useData';
-import { retrySync, useSyncState } from '@/services/live';
 import { cn } from '@/utils';
 import type { Role } from '@/types';
 
@@ -15,7 +14,6 @@ export interface ShellNavItem { to: string; label: string; icon: string; end?: b
 /** Shared sidebar application shell for the customer dashboard and admin console. */
 export function AppShell({ nav, title, roles, accent, footerSlot }: { nav: ShellNavItem[]; title: string; roles: Role[]; accent: 'go' | 'brand'; footerSlot?: ReactNode }) {
   const { user, loading, logout } = useAuth();
-  const sync = useSyncState();
   const staffArea = roles.includes('admin');
   const { pathname } = useLocation();
   const navigate = useNavigate();
@@ -61,7 +59,7 @@ export function AppShell({ nav, title, roles, accent, footerSlot }: { nav: Shell
       {footerSlot && <div className="px-3 pb-3">{footerSlot}</div>}
       <div className="border-t border-white/10 p-3">
         <Link to="/" className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/50 hover:bg-white/5 hover:text-white"><ExternalLink className="size-4" /> Back to website</Link>
-        <button onClick={async () => { await logout(); navigate(staffArea ? '/admin/login' : '/'); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/50 hover:bg-white/5 hover:text-white"><LogOut className="size-4" /> Sign out</button>
+        <button onClick={() => { logout(); navigate(staffArea ? '/admin/login' : '/'); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium text-white/50 hover:bg-white/5 hover:text-white"><LogOut className="size-4" /> Sign out</button>
       </div>
     </div>
   );
@@ -99,22 +97,11 @@ export function AppShell({ nav, title, roles, accent, footerSlot }: { nav: Shell
       </header>
 
       <main id="main" className="px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-        {sync === 'error' ? (
-          <div role="alert" className="mx-auto mt-16 max-w-md text-center">
-            <span className="mx-auto grid size-14 place-items-center rounded-2xl bg-crit-bg text-crit"><CloudOff className="size-7" aria-hidden /></span>
-            <h1 className="mt-5 text-xl font-bold text-ink-900">We couldn't load your data</h1>
-            <p className="mt-2 text-text-2">Check your internet connection, then try again.</p>
-            <Button className="mt-6" variant="ink" onClick={() => void retrySync(user)}>Try again</Button>
-          </div>
-        ) : sync !== 'ready' ? (
-          <PageLoader light />
-        ) : (
         <Suspense fallback={<PageLoader light />}>
           <motion.div key={pathname} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.16, 1, 0.3, 1] }}>
             <Outlet />
           </motion.div>
         </Suspense>
-        )}
       </main>
     </div>
   );

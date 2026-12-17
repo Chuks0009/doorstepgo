@@ -1,19 +1,18 @@
 /* =====================================================================
-   API LAYER — Lovable Cloud (Supabase)
+   API LAYER — Lovable Cloud
    ---------------------------------------------------------------------
-   Reads come from the live collections (services/live.ts), which are
-   loaded per user and kept current by realtime events. Writes go to the
-   database; the local copy is updated straight away and then confirmed
-   by the realtime echo. Status notifications are written by database
-   triggers, so every device sees them at the same time.
+   Records are read synchronously from the `storage` cache, which
+   cloudSync.ts fills on sign-in (own rows; all rows for admins) and
+   writes back on change. New records are inserted directly first, so a
+   failed save is reported to the person instead of being lost.
    ===================================================================== */
 import type {
   AppNotification, BookingStatus, DeliveryBooking, DeliveryStage, Driver, Merchant, PaymentMethodKind,
-  PaymentRecord, QuoteRequest, Role, RideBooking, SavedAddress, ServiceResult, User,
+  PaymentRecord, QuoteRequest, RideBooking, SavedAddress, ServiceResult, User,
 } from '@/types';
-import { KEYS, storage } from './storage';
-import { fromDataRow, fromDriver, fromProfile, removeLocal, upsertLocal } from './live';
-import { friendlyError, supabase } from './supabase';
+import { KEYS, hydrateKey, storage } from './storage';
+import { supabase } from '@/integrations/supabase/client';
+import { clearCurrentUser, getCurrentUser, loadCurrentUser, saveProfile } from './session';
 import { deliveryStages } from '@/config/stages';
 import { deliveryCode, makeReference, uid } from '@/utils';
 
@@ -23,84 +22,49 @@ const byIdOrRef = <T extends { id: string; reference: string }>(key: string, idO
   const q = idOrRef.trim().toLowerCase();
   return list<T>(key).find((x) => x.id === idOrRef || x.reference.toLowerCase() === q);
 };
+const currentUser = () => getCurrentUser();
 
-/* ---------- Write error reporting ---------- */
+/** Kept for callers from the demo build; data now comes from Lovable Cloud. */
+export function ensureSeed() {}
+
+/* ---------- Errors ---------- */
 export const WRITE_ERROR_EVENT = 'dsg:write-error';
-function reportWriteError(err: unknown) {
-  console.error('[DoorstepGo] write failed', err);
-  window.dispatchEvent(new CustomEvent(WRITE_ERROR_EVENT, { detail: friendlyError(err, 'Your change could not be saved.') }));
+function friendlyError(err: unknown, fallback = 'Something went wrong. Please try again.') {
+  const msg = (err as { message?: string } | null)?.message ?? '';
+  if (/fetch|network/i.test(msg)) return 'You appear to be offline. Check your connection and try again.';
+  if (/row-level security|permission/i.test(msg)) return 'You do not have permission to do that.';
+  return msg || fallback;
 }
 
-/** Split a domain object into the row shape used by data-backed tables. */
-function toRow<T extends { id: string; reference: string; userId?: string; status?: string; createdAt?: string }>(obj: T, extra: Record<string, unknown> = {}) {
-  const { id, reference, userId, createdAt, ...data } = obj;
-  void createdAt;
-  return { id, reference, user_id: userId ?? null, status: obj.status, data, ...extra };
+/** Insert a new record, then add it to the local cache without a second write. */
+async function insertRecord<T extends { id: string; reference?: string; createdAt?: string }>(key: string, table: string, item: T, owner: string | null, fallback: string) {
+  const row = { id: item.id, user_id: owner, reference: item.reference ?? null, data: item, ...(item.createdAt ? { created_at: item.createdAt } : {}) };
+  const { error } = await supabase.from(table as never).insert(row as never);
+  if (error) throw new Error(friendlyError(error, fallback));
+  if (owner) hydrateKey(key, [item, ...list<T>(key)]);
 }
 
-/** Optimistically apply a patch to a cached record and persist it. */
-function patchRecord<T extends { id: string; reference: string; userId?: string; status?: string }>(
-  key: string, table: string, id: string, patch: Partial<T>, columns: (next: T) => Record<string, unknown> = () => ({}),
-): T | undefined {
-  const prev = list<T>(key).find((x) => x.id === id);
-  if (!prev) return undefined;
-  const next = { ...prev, ...patch } as T;
-  upsertLocal(key, next);
-  const row = toRow(next, columns(next));
-  void supabase
-    .from(table)
-    .update({ status: row.status, data: row.data, ...columns(next) })
-    .eq('id', id)
-    .then(({ error }) => {
-      if (error) {
-        upsertLocal(key, prev);
-        reportWriteError(error);
-      }
-    });
-  return next;
+/** Apply a patch to a cached record; cloudSync saves the change. */
+function patchRecord<T extends { id: string }>(key: string, id: string, patch: Partial<T>): T | undefined {
+  let out: T | undefined;
+  storage.update<T[]>(key, [], (p) => p.map((x) => (x.id === id ? (out = { ...x, ...patch }) : x)));
+  return out;
 }
-
-/* ---------- Current user ---------- */
-const currentUser = () => storage.get<User | null>(KEYS.profile, null);
-const isStaffRole = (r?: Role) => r === 'admin' || r === 'dispatcher';
 
 /* ---------- Notifications ---------- */
 export const notificationService = {
   list: () => list<AppNotification>(KEYS.notifications),
-  markRead(id: string) {
-    const n = list<AppNotification>(KEYS.notifications).find((x) => x.id === id);
-    if (!n || n.read) return;
-    upsertLocal(KEYS.notifications, { ...n, read: true });
-    void supabase.from('notifications').update({ read: true }).eq('id', id).then(({ error }) => error && reportWriteError(error));
-  },
-  markAllRead() {
-    const unread = list<AppNotification>(KEYS.notifications).filter((x) => !x.read);
-    if (!unread.length) return;
-    storage.setMemory(KEYS.notifications, list<AppNotification>(KEYS.notifications).map((x) => ({ ...x, read: true })));
-    void supabase.from('notifications').update({ read: true }).in('id', unread.map((x) => x.id)).then(({ error }) => error && reportWriteError(error));
-  },
-  remove(id: string) {
-    removeLocal(KEYS.notifications, id);
-    void supabase.from('notifications').delete().eq('id', id).then(({ error }) => error && reportWriteError(error));
-  },
-  clear() {
-    const ids = list<AppNotification>(KEYS.notifications).map((x) => x.id);
-    storage.setMemory(KEYS.notifications, []);
-    if (ids.length) void supabase.from('notifications').delete().in('id', ids).then(({ error }) => error && reportWriteError(error));
-  },
-  /** Staff: send an in-app message to a customer. */
+  markRead: (id: string) => void patchRecord<AppNotification>(KEYS.notifications, id, { read: true }),
+  markAllRead: () => storage.update<AppNotification[]>(KEYS.notifications, [], (p) => p.map((x) => ({ ...x, read: true }))),
+  remove: (id: string) => storage.update<AppNotification[]>(KEYS.notifications, [], (p) => p.filter((x) => x.id !== id)),
+  clear: () => storage.set(KEYS.notifications, []),
+  /** In-app message. Only the signed-in user's own inbox can be written to from the browser. */
   async send(userId: string, n: Pick<AppNotification, 'type' | 'title' | 'body'> & { link?: string; reference?: string }) {
-    const { error } = await supabase.from('notifications').insert({ user_id: userId, ...n });
-    if (error) reportWriteError(error);
+    if (userId !== currentUser()?.id) return;
+    const item: AppNotification = { ...n, id: uid(), createdAt: now(), read: false, channels: ['in_app'] };
+    storage.update<AppNotification[]>(KEYS.notifications, [], (p) => [item, ...p]);
   },
 };
-
-/** Public lookup by reference (works for guests; delivery codes are never exposed). */
-async function trackReference<T>(kind: 'booking' | 'delivery' | 'market', ref: string): Promise<T | undefined> {
-  const { data, error } = await supabase.rpc('track_reference', { p_kind: kind, p_reference: ref.trim() });
-  if (error) throw new Error(friendlyError(error));
-  return (data ?? undefined) as T | undefined;
-}
 
 /* ---------- Rides ---------- */
 const RIDE_STEPS: { status: BookingStatus; label: string }[] = [
@@ -111,14 +75,12 @@ const RIDE_STEPS: { status: BookingStatus; label: string }[] = [
   { status: 'completed', label: 'Trip completed' },
 ];
 
-const rideColumns = (b: RideBooking) => ({ payment_status: b.paymentStatus });
-
 export const bookingService = {
   list: () => list<RideBooking>(KEYS.bookings),
   get: (idOrRef: string) => byIdOrRef<RideBooking>(KEYS.bookings, idOrRef),
-  /** Cached record if this account can see it, otherwise a public lookup by reference. */
+  /** Bookings are visible to their owner and to admins once signed in. */
   async lookup(ref: string): Promise<RideBooking | undefined> {
-    return bookingService.get(ref) ?? trackReference<RideBooking>('booking', ref);
+    return bookingService.get(ref) ?? storage.get<RideBooking | undefined>(KEYS.draft(`created:${ref.trim().toUpperCase()}`), undefined);
   },
 
   async create(input: Omit<RideBooking, 'id' | 'reference' | 'status' | 'paymentStatus' | 'createdAt' | 'timeline' | 'customer'>): Promise<RideBooking> {
@@ -129,20 +91,17 @@ export const bookingService = {
       customer: { name: user.name, phone: user.phone, email: user.email || undefined },
       id: uid(),
       reference: makeReference('RD'),
-      userId: user?.id,
+      userId: user.id,
       status: 'pending',
       paymentStatus: 'unpaid',
       createdAt: now(),
       timeline: RIDE_STEPS.map((s, i) => ({ key: `r${i}`, label: s.label, done: i === 0, at: i === 0 ? now() : undefined })),
     };
-    const { error } = await supabase.from('bookings').insert(toRow(booking, rideColumns(booking)));
-    if (error) throw new Error(friendlyError(error, 'We could not save your booking. Please try again.'));
-    if (user) upsertLocal(KEYS.bookings, booking);
-    storage.set(KEYS.draft(`created:${booking.reference}`), booking);
+    await insertRecord(KEYS.bookings, 'bookings', booking, user.id, 'We could not save your booking. Please try again.');
     return booking;
   },
 
-  update: (id: string, patch: Partial<RideBooking>) => patchRecord<RideBooking>(KEYS.bookings, 'bookings', id, patch, rideColumns),
+  update: (id: string, patch: Partial<RideBooking>) => patchRecord<RideBooking>(KEYS.bookings, id, patch),
 
   canCancel: (b: RideBooking) => ['pending', 'confirmed', 'driver_assigned', 'modification_requested'].includes(b.status),
   canModify: (b: RideBooking) => ['pending', 'confirmed'].includes(b.status),
@@ -152,11 +111,7 @@ export const bookingService = {
     if (!b || !bookingService.canCancel(b)) return { ok: false, error: 'This booking can no longer be cancelled online.' };
     // Before a driver is on the way the customer can cancel outright; after that the team confirms.
     const status: BookingStatus = b.status === 'driver_assigned' ? 'cancellation_requested' : 'cancelled';
-    const instructions = `${b.instructions ?? ''}\n[Cancellation: ${reason}]`.trim();
-    const { error } = await supabase.from('bookings').update({ status, data: toRow({ ...b, status, instructions }).data }).eq('id', b.id);
-    if (error) return { ok: false, error: friendlyError(error) };
-    const next = { ...b, status, instructions };
-    upsertLocal(KEYS.bookings, next);
+    const next = bookingService.update(id, { status, instructions: `${b.instructions ?? ''}\n[Cancellation: ${reason}]`.trim() })!;
     return { ok: true, data: next };
   },
 
@@ -164,10 +119,7 @@ export const bookingService = {
     const b = bookingService.get(id);
     if (!b || !bookingService.canModify(b)) return { ok: false, error: 'This booking can no longer be modified online.' };
     const { note, ...rest } = changes;
-    const next: RideBooking = { ...b, ...rest, status: 'modification_requested', instructions: note ? `${b.instructions ?? ''}\n[Change request: ${note}]`.trim() : b.instructions };
-    const { error } = await supabase.from('bookings').update({ status: next.status, data: toRow(next).data }).eq('id', b.id);
-    if (error) return { ok: false, error: friendlyError(error) };
-    upsertLocal(KEYS.bookings, next);
+    const next = bookingService.update(id, { ...rest, status: 'modification_requested', instructions: note ? `${b.instructions ?? ''}\n[Change request: ${note}]`.trim() : b.instructions })!;
     return { ok: true, data: next };
   },
 
@@ -192,22 +144,22 @@ export const bookingService = {
 
 /* ---------- Deliveries ---------- */
 export const deliveryTimeline = () => deliveryStages.map((s, i) => ({ key: s.key, label: s.label, done: i === 0, at: i === 0 ? now() : undefined }));
-const deliveryColumns = (d: DeliveryBooking) => ({ payment_status: d.paymentStatus, stage: d.stage, delivery_code: d.deliveryCode });
 
 export const deliveryService = {
   list: () => list<DeliveryBooking>(KEYS.deliveries),
   get: (idOrRef: string) => byIdOrRef<DeliveryBooking>(KEYS.deliveries, idOrRef),
   async lookup(ref: string): Promise<DeliveryBooking | undefined> {
-    return deliveryService.get(ref) ?? trackReference<DeliveryBooking>('delivery', ref);
+    return deliveryService.get(ref) ?? storage.get<DeliveryBooking | undefined>(KEYS.draft(`created:${ref.trim().toUpperCase()}`), undefined);
   },
 
   async create(input: Omit<DeliveryBooking, 'id' | 'reference' | 'status' | 'paymentStatus' | 'createdAt' | 'timeline' | 'stage' | 'deliveryCode'>): Promise<DeliveryBooking> {
     const user = currentUser();
+    if (!user) throw new Error('Please sign in to book your delivery.');
     const d: DeliveryBooking = {
       ...input,
       id: uid(),
       reference: makeReference('DL'),
-      userId: user?.id,
+      userId: user.id,
       stage: 'received',
       status: 'pending',
       paymentStatus: 'unpaid',
@@ -215,15 +167,11 @@ export const deliveryService = {
       createdAt: now(),
       timeline: deliveryTimeline(),
     };
-    const { error } = await supabase.from('deliveries').insert(toRow(d, deliveryColumns(d)));
-    if (error) throw new Error(friendlyError(error, 'We could not save your delivery. Please try again.'));
-    if (user) upsertLocal(KEYS.deliveries, d);
-    // Guests can't read the delivery back, so keep their copy (with the code) on this device.
-    storage.set(KEYS.draft(`created:${d.reference}`), d);
+    await insertRecord(KEYS.deliveries, 'deliveries', d, user.id, 'We could not save your delivery. Please try again.');
     return d;
   },
 
-  update: (id: string, patch: Partial<DeliveryBooking>) => patchRecord<DeliveryBooking>(KEYS.deliveries, 'deliveries', id, patch, deliveryColumns),
+  update: (id: string, patch: Partial<DeliveryBooking>) => patchRecord<DeliveryBooking>(KEYS.deliveries, id, patch),
 
   canCancel: (d: DeliveryBooking) => ['received', 'rider_assigned'].includes(d.stage) && !['cancelled', 'cancellation_requested', 'completed'].includes(d.status),
 
@@ -231,10 +179,7 @@ export const deliveryService = {
     const d = deliveryService.get(id);
     if (!d || !deliveryService.canCancel(d)) return { ok: false, error: 'This delivery can no longer be cancelled online.' };
     const status: BookingStatus = d.stage === 'received' ? 'cancelled' : 'cancellation_requested';
-    const next = { ...d, status, instructions: `${d.instructions ?? ''}\n[Cancellation: ${reason}]`.trim() };
-    const { error } = await supabase.from('deliveries').update({ status, data: toRow(next).data }).eq('id', d.id);
-    if (error) return { ok: false, error: friendlyError(error) };
-    upsertLocal(KEYS.deliveries, next);
+    const next = deliveryService.update(id, { status, instructions: `${d.instructions ?? ''}\n[Cancellation: ${reason}]`.trim() })!;
     return { ok: true, data: next };
   },
 
@@ -265,12 +210,13 @@ export const deliveryService = {
     return deliveryService.setStage(id, deliveryStages[idx + 1].key as DeliveryStage);
   },
 
-  /** Recipient confirms with the 4-digit code (works without an account). */
+  /** Confirm with the 4-digit code. Needs the owner's or an admin's session. */
   async confirmDelivery(reference: string, code: string, receivedBy?: string): Promise<ServiceResult<true>> {
-    const { data, error } = await supabase.rpc('confirm_delivery', { p_reference: reference, p_code: code, p_received_by: receivedBy ?? null });
-    if (error) return { ok: false, error: friendlyError(error) };
-    const res = data as { ok: boolean; error?: string } | null;
-    if (!res?.ok) return { ok: false, error: res?.error ?? 'Could not confirm this delivery.' };
+    const d = deliveryService.get(reference);
+    if (!d) return { ok: false, error: 'Sign in with the account that booked this delivery to confirm it.' };
+    if (code.trim() !== d.deliveryCode) return { ok: false, error: 'That delivery code does not match. Ask the sender to check it.' };
+    const timeline = d.timeline.map((t) => ({ ...t, done: true, at: t.at ?? now() }));
+    deliveryService.update(d.id, { stage: 'delivered', status: 'completed', timeline, proof: { method: 'code', at: now(), receivedBy } });
     return { ok: true, data: true };
   },
 };
@@ -281,12 +227,10 @@ export const quoteService = {
   async create(input: Omit<QuoteRequest, 'id' | 'reference' | 'status' | 'createdAt'>): Promise<QuoteRequest> {
     const user = currentUser();
     const q: QuoteRequest = { ...input, id: uid(), reference: makeReference('QT'), userId: user?.id, status: 'new', createdAt: now() };
-    const { error } = await supabase.from('quotes').insert(toRow(q));
-    if (error) throw new Error(friendlyError(error, 'We could not send your request. Please try again.'));
-    if (user) upsertLocal(KEYS.quotes, q);
+    await insertRecord(KEYS.quotes, 'quotes', q, user?.id ?? null, 'We could not send your request. Please try again.');
     return q;
   },
-  update: (id: string, patch: Partial<QuoteRequest>) => patchRecord<QuoteRequest>(KEYS.quotes, 'quotes', id, patch),
+  update: (id: string, patch: Partial<QuoteRequest>) => patchRecord<QuoteRequest>(KEYS.quotes, id, patch),
 };
 
 /* ---------- Payments ----------
@@ -296,15 +240,18 @@ export const paymentService = {
   list: () => list<PaymentRecord>(KEYS.payments),
   /** Staff: record a payment received for a booking, delivery or market order. */
   async record(input: { bookingReference: string; amount: number; method: PaymentMethodKind; description: string; userId?: string }): Promise<ServiceResult<PaymentRecord>> {
-    const rec = { id: uid(), reference: makeReference('PY'), user_id: input.userId ?? null, booking_reference: input.bookingReference, amount: input.amount, method: input.method, status: 'paid', description: input.description };
-    const { error } = await supabase.from('payments').insert(rec);
-    if (error) return { ok: false, error: friendlyError(error) };
+    const staff = currentUser();
+    if (!staff) return { ok: false, error: 'Please sign in again.' };
+    const record: PaymentRecord = { id: uid(), reference: makeReference('PY'), bookingReference: input.bookingReference, amount: input.amount, method: input.method, status: 'paid', createdAt: now(), description: input.description, userId: input.userId };
+    try {
+      await insertRecord(KEYS.payments, 'payments', record, staff.id, 'Could not record this payment.');
+    } catch (e) {
+      return { ok: false, error: (e as Error).message };
+    }
     const ride = bookingService.get(input.bookingReference);
     if (ride) bookingService.update(ride.id, { paymentStatus: 'paid' });
     const del = deliveryService.get(input.bookingReference);
     if (del) deliveryService.update(del.id, { paymentStatus: 'paid' });
-    const record: PaymentRecord = { id: rec.id, reference: rec.reference, bookingReference: rec.booking_reference, amount: rec.amount, method: rec.method, status: 'paid', createdAt: now(), description: rec.description, userId: input.userId };
-    upsertLocal(KEYS.payments, record);
     return { ok: true, data: record };
   },
 };
@@ -313,55 +260,53 @@ export const paymentService = {
 export const STAFF_EMAIL_DOMAIN = 'staff.doorstepgo.app';
 export const staffEmail = (username: string) => `${username.trim().toLowerCase()}@${STAFF_EMAIL_DOMAIN}`;
 
-async function loadProfile(userId: string): Promise<User | null> {
-  const { data, error } = await supabase.from('profiles').select('*').eq('id', userId).maybeSingle();
-  if (error || !data) return null;
-  const user = fromProfile(data);
-  storage.setMemory(KEYS.profile, user);
-  return user;
-}
-
 export const authService = {
   current: currentUser,
-  loadProfile,
 
   async login(email: string, password: string): Promise<ServiceResult<User>> {
     if (email.trim().toLowerCase().endsWith(`@${STAFF_EMAIL_DOMAIN}`)) return { ok: false, error: 'Staff accounts sign in on the admin login page.' };
-    const { data, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
-    if (error || !data.user) return { ok: false, error: friendlyError(error, 'Those sign-in details are incorrect.') };
-    const user = await loadProfile(data.user.id);
-    if (!user) return { ok: false, error: 'Your account profile could not be loaded. Please try again.' };
-    return { ok: true, data: user };
+    const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+    if (error) return { ok: false, error: /confirm/i.test(error.message) ? 'Please confirm your email first — check your inbox for the link.' : 'Email or password is incorrect.' };
+    const u = await loadCurrentUser();
+    if (!u) return { ok: false, error: 'We could not load your account. Please try again.' };
+    return { ok: true, data: u };
   },
 
-  /** Staff sign in with a username + password. */
+  /** Staff sign in with a username + password; only admin accounts are let through. */
   async loginStaff(username: string, password: string): Promise<ServiceResult<User>> {
-    const { data, error } = await supabase.auth.signInWithPassword({ email: staffEmail(username), password });
-    if (error || !data.user) return { ok: false, error: 'That username and password do not match a staff account.' };
-    const user = await loadProfile(data.user.id);
-    if (!user || !isStaffRole(user.role)) {
-      await supabase.auth.signOut();
+    const email = username.includes('@') ? username.trim() : staffEmail(username);
+    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error) return { ok: false, error: 'That username and password do not match a staff account.' };
+    const u = await loadCurrentUser();
+    if (!u || u.role !== 'admin') {
+      await authService.logout();
       return { ok: false, error: 'That username and password do not match a staff account.' };
     }
-    return { ok: true, data: user };
+    return { ok: true, data: u };
   },
 
-  /** Returns `needsConfirmation` when the project requires email verification first. */
+  /** Returns `needsConfirmation` when the user must click the email link first. */
   async register(input: { name: string; email: string; phone: string; password: string; referral?: string }): Promise<ServiceResult<User | { needsConfirmation: true }>> {
     const { data, error } = await supabase.auth.signUp({
       email: input.email.trim(),
       password: input.password,
-      options: { data: { name: input.name.trim(), phone: input.phone.trim(), referred_by: input.referral?.trim().toUpperCase() || null }, emailRedirectTo: `${window.location.origin}/dashboard` },
+      options: { emailRedirectTo: window.location.origin, data: { name: input.name.trim(), phone: input.phone.trim(), referred_by: input.referral?.trim().toUpperCase() || null } },
     });
-    if (error) return { ok: false, error: friendlyError(error) };
-    if (!data.session || !data.user) return { ok: true, data: { needsConfirmation: true } };
-    const user = await loadProfile(data.user.id);
-    if (!user) return { ok: false, error: 'Your account was created but could not be loaded. Please sign in.' };
-    return { ok: true, data: user };
+    if (error) return { ok: false, error: /registered|exists/i.test(error.message) ? 'An account with this email already exists.' : error.message };
+    if (!data.session) return { ok: true, data: { needsConfirmation: true } };
+    const u = await loadCurrentUser();
+    if (!u) return { ok: false, error: 'Your account was created but could not be loaded. Please sign in.' };
+    return { ok: true, data: u };
   },
 
-  async logout() {
-    await supabase.auth.signOut();
+  async resetPassword(email: string) {
+    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/reset-password` });
+    return error ? error.message : null;
+  },
+
+  async requestPasswordReset(email: string): Promise<ServiceResult<true>> {
+    const err = await authService.resetPassword(email);
+    return err ? { ok: false, error: err } : { ok: true, data: true };
   },
 
   /** Change password. Outside a reset-link session the current password is checked first. */
@@ -381,30 +326,16 @@ export const authService = {
     return { ok: true, data: true };
   },
 
-  async requestPasswordReset(email: string): Promise<ServiceResult<true>> {
-    const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/dashboard/profile` });
-    if (error) return { ok: false, error: friendlyError(error) };
-    return { ok: true, data: true };
+  async logout() {
+    await supabase.auth.signOut();
+    clearCurrentUser();
   },
 
   async updateProfile(patch: Partial<Pick<User, 'name' | 'phone' | 'avatar' | 'savedAddresses' | 'favouriteServices' | 'preferences'>>): Promise<ServiceResult<User>> {
     const user = currentUser();
     if (!user) return { ok: false, error: 'Please sign in again.' };
-    const next = { ...user, ...patch };
-    storage.setMemory(KEYS.profile, next);
-    const cols: Record<string, unknown> = {};
-    if (patch.name !== undefined) cols.name = patch.name;
-    if (patch.phone !== undefined) cols.phone = patch.phone;
-    if (patch.avatar !== undefined) cols.avatar = patch.avatar;
-    if (patch.savedAddresses !== undefined) cols.saved_addresses = patch.savedAddresses;
-    if (patch.favouriteServices !== undefined) cols.favourite_services = patch.favouriteServices;
-    if (patch.preferences !== undefined) cols.preferences = patch.preferences;
-    const { error } = await supabase.from('profiles').update(cols).eq('id', user.id);
-    if (error) {
-      storage.setMemory(KEYS.profile, user);
-      return { ok: false, error: friendlyError(error) };
-    }
-    return { ok: true, data: next };
+    await saveProfile(patch);
+    return { ok: true, data: currentUser() ?? { ...user, ...patch } };
   },
 
   saveAddress(addr: Omit<SavedAddress, 'id'> & { id?: string }) {
@@ -416,47 +347,23 @@ export const authService = {
   },
   removeAddress(id: string) {
     const u = currentUser();
-    if (u) return authService.updateProfile({ savedAddresses: u.savedAddresses.filter((a) => a.id !== id) });
-  },
-
-  /** Admin: create another staff account (username + password). */
-  async createStaff(input: { username: string; password: string; name: string; role: 'admin' | 'dispatcher' }): Promise<ServiceResult<true>> {
-    const { error } = await supabase.rpc('create_staff_account', { p_username: input.username, p_password: input.password, p_name: input.name, p_role: input.role });
-    if (error) return { ok: false, error: friendlyError(error) };
-    return { ok: true, data: true };
+    if (!u) return;
+    return authService.updateProfile({ savedAddresses: u.savedAddresses.filter((a) => a.id !== id) });
   },
 };
 
-/* ---------- Drivers / riders (staff) ---------- */
+/* ---------- Drivers / riders (staff) ----------
+   Kept on the admin's device until a Lovable Cloud `drivers` table exists. */
 export const driverService = {
   list: () => list<Driver>(KEYS.drivers),
   get: (id: string) => list<Driver>(KEYS.drivers).find((d) => d.id === id),
   async create(input: Pick<Driver, 'name' | 'phone' | 'vehicle' | 'plate'> & Partial<Pick<Driver, 'kind' | 'areaId'>>): Promise<ServiceResult<Driver>> {
-    const { data, error } = await supabase
-      .from('drivers')
-      .insert({ name: input.name, phone: input.phone, vehicle: input.vehicle, plate: input.plate, kind: input.kind ?? 'motorcycle', area_id: input.areaId ?? null, status: 'offline' })
-      .select()
-      .single();
-    if (error) return { ok: false, error: friendlyError(error) };
-    const d = fromDriver(data);
-    upsertLocal(KEYS.drivers, d);
+    const d: Driver = { id: uid(), name: input.name, phone: input.phone, vehicle: input.vehicle, plate: input.plate, kind: input.kind ?? 'motorcycle', areaId: input.areaId, status: 'offline', rating: 5, trips: 0, active: true, createdAt: now() };
+    storage.update<Driver[]>(KEYS.drivers, [], (p) => [d, ...p]);
     return { ok: true, data: d };
   },
   update(id: string, patch: Partial<Pick<Driver, 'name' | 'phone' | 'vehicle' | 'plate' | 'kind' | 'areaId' | 'status' | 'active'>>) {
-    const prev = driverService.get(id);
-    if (!prev) return;
-    upsertLocal(KEYS.drivers, { ...prev, ...patch });
-    const cols: Record<string, unknown> = { ...patch };
-    if ('areaId' in cols) {
-      cols.area_id = cols.areaId ?? null;
-      delete cols.areaId;
-    }
-    void supabase.from('drivers').update(cols).eq('id', id).then(({ error }) => {
-      if (error) {
-        upsertLocal(KEYS.drivers, prev);
-        reportWriteError(error);
-      }
-    });
+    patchRecord<Driver>(KEYS.drivers, id, patch);
   },
 };
 
@@ -464,12 +371,12 @@ export const driverService = {
 export const merchantService = {
   list: () => list<Merchant>(KEYS.merchants),
   async register(input: Omit<Merchant, 'id' | 'status' | 'createdAt'>) {
-    const m: Merchant & { userId?: string } = { ...input, id: uid(), reference: makeReference('MC'), userId: currentUser()?.id, status: 'lead', createdAt: now() };
-    const { error } = await supabase.from('merchants').insert(toRow(m as Merchant & { reference: string }));
-    if (error) throw new Error(friendlyError(error, 'We could not send your registration. Please try again.'));
-    return m as Merchant & { reference: string };
+    const user = currentUser();
+    const m = { ...input, id: uid(), reference: makeReference('MC'), userId: user?.id, status: 'lead', createdAt: now() } as Merchant & { reference: string };
+    await insertRecord(KEYS.merchants, 'merchants', m, user?.id ?? null, 'We could not send your registration. Please try again.');
+    return m;
   },
-  update: (id: string, patch: Partial<Merchant>) => patchRecord<Merchant & { reference: string }>(KEYS.merchants, 'merchants', id, patch),
+  update: (id: string, patch: Partial<Merchant>) => patchRecord<Merchant>(KEYS.merchants, id, patch),
 };
 
 export interface SupportReply { at: string; body: string; author: string }
@@ -482,39 +389,31 @@ export const supportService = {
   async contact(input: Omit<ContactMessage, 'id' | 'reference' | 'createdAt' | 'status'>) {
     const user = currentUser();
     const m: ContactMessage = { ...input, id: uid(), reference: makeReference('TK'), userId: user?.id, createdAt: now(), status: 'open' };
-    const { error } = await supabase.from('contact_messages').insert(toRow(m));
-    if (error) throw new Error(friendlyError(error, 'We could not send your message. Please try again.'));
-    if (user) upsertLocal(KEYS.messages, m);
+    await insertRecord(KEYS.messages, 'contact_messages', m, user?.id ?? null, 'We could not send your message. Please try again.');
     return m;
   },
-  resolve: (id: string) => patchRecord<ContactMessage>(KEYS.messages, 'contact_messages', id, { status: 'resolved' }),
-  resolveComplaint: (id: string) => patchRecord<Complaint>(KEYS.complaints, 'complaints', id, { status: 'resolved' }),
-  /** Staff: save a reply on the ticket and, when the sender has an account, deliver it as an in-app notification. */
+  resolve: (id: string) => patchRecord<ContactMessage>(KEYS.messages, id, { status: 'resolved' }),
+  resolveComplaint: (id: string) => patchRecord<Complaint>(KEYS.complaints, id, { status: 'resolved' }),
+  /** Staff: save a reply on the ticket. The sender sees it on their support page. */
   reply(kind: 'message' | 'complaint', id: string, body: string, resolve = false) {
     const key = kind === 'message' ? KEYS.messages : KEYS.complaints;
-    const table = kind === 'message' ? 'contact_messages' : 'complaints';
     const prev = list<ContactMessage | Complaint>(key).find((x) => x.id === id);
     if (!prev) return undefined;
-    const author = currentUser()?.name ?? 'DoorstepGo support';
-    const reply: SupportReply = { at: now(), body, author };
-    const next = patchRecord<ContactMessage | Complaint>(key, table, id, { replies: [...(prev.replies ?? []), reply], ...(resolve ? { status: 'resolved' as const } : {}) });
-    if (prev.userId) void notificationService.send(prev.userId, { type: 'system', title: `Reply to ${prev.reference}`, body, reference: prev.reference, link: '/dashboard/support' });
+    const reply: SupportReply = { at: now(), body, author: currentUser()?.name ?? 'DoorstepGo support' };
+    const next = patchRecord<ContactMessage | Complaint>(key, id, { replies: [...(prev.replies ?? []), reply], ...(resolve ? { status: 'resolved' as const } : {}) });
     return { record: next, delivered: !!prev.userId };
   },
   async subscribe(email: string): Promise<{ ok: true } | { ok: false; error: string }> {
     const { error } = await supabase.from('newsletter_subscribers').insert({ email: email.trim().toLowerCase() });
     if (error?.code === '23505') return { ok: false, error: 'You are already subscribed.' };
-    if (error) return { ok: false, error: friendlyError(error) };
+    if (error) return { ok: false, error: 'Could not subscribe right now. Please try again.' };
     return { ok: true };
   },
   async complaint(input: { reference: string; category: string; details: string }) {
     const user = currentUser();
-    const c: Complaint = { id: uid(), reference: makeReference('TK'), bookingReference: input.reference, category: input.category, details: input.details, userId: user?.id, createdAt: now(), status: 'open' };
-    const { error } = await supabase.from('complaints').insert(toRow(c));
-    if (error) throw new Error(friendlyError(error, 'We could not submit your complaint. Please try again.'));
-    if (user) upsertLocal(KEYS.complaints, c);
+    if (!user) throw new Error('Please sign in to submit a complaint.');
+    const c: Complaint = { id: uid(), reference: makeReference('TK'), bookingReference: input.reference, category: input.category, details: input.details, userId: user.id, createdAt: now(), status: 'open' };
+    await insertRecord(KEYS.complaints, 'complaints', c, user.id, 'We could not submit your complaint. Please try again.');
     return { ...c, ticket: c.reference };
   },
 };
-
-export { fromDataRow };

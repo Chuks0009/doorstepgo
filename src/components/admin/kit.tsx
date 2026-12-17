@@ -5,19 +5,19 @@ import { ArrowDown, ArrowUp, ArrowUpDown, ChevronLeft, ChevronRight, ChevronDown
 import { cn } from '@/utils';
 import { useDismiss } from '@/hooks';
 import { Sparkline } from './charts';
-import { useSyncState } from '@/services/live';
+import { useAuth } from '@/context/AuthContext';
 
 /* ---------- Live indicator ---------- */
 export function LivePill({ className }: { className?: string }) {
-  const state = useSyncState();
-  const live = state === 'ready';
+  const { ready } = useAuth();
+  const live = ready;
   return (
     <span role="status" className={cn('inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold', live ? 'border-ok/30 bg-ok-bg text-ok' : 'border-line-strong bg-surface-2 text-muted', className)}>
       <span className="relative flex size-1.5">
         {live && <span className="absolute inset-0 animate-ping rounded-full bg-ok opacity-60 motion-reduce:hidden" />}
         <span className={cn('relative size-1.5 rounded-full', live ? 'bg-ok' : 'bg-muted')} />
       </span>
-      {live ? 'Live' : state === 'error' ? 'Offline' : 'Connecting…'}
+      {live ? 'Synced' : 'Connecting…'}
     </span>
   );
 }

@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '@/lib/router-compat';
 import { motion } from 'framer-motion';
 import {
   AlertTriangle, ArrowRight, Boxes, CalendarClock, Check, ClipboardCheck, Clock, HandCoins, Hand, Mail, MapPin, Package, PackageCheck, Phone, Plus,
@@ -262,6 +262,11 @@ export default function DeliveryBookingPage() {
       }
     }
     if (!fare) return;
+    if (!user) {
+      toast({ title: 'Sign in to finish booking', body: 'Sign in or create an account to confirm your delivery.' });
+      navigate(`/login?next=${encodeURIComponent('/delivery')}`);
+      return;
+    }
     setBusy(true);
     try {
       const sched = v.pickupMode === 'scheduled' || v.urgency === 'scheduled';

@@ -1,4 +1,4 @@
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useNavigate, useParams, useSearchParams } from '@/lib/router-compat';
 import { motion } from 'framer-motion';
 import { Ban, Clock, CreditCard, MapPin, MessageCircle, PackageCheck, Phone, ShoppingBasket, User } from 'lucide-react';
 import { PageHero } from '@/components/layout/PageHero';

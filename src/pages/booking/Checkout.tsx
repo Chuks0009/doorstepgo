@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from '@/lib/router-compat';
 import { motion } from 'framer-motion';
 import { ArrowRight, Banknote, Bike, CalendarDays, FileSearch, LayoutDashboard, MapPinned, Package, Printer, Receipt as ReceiptIcon } from 'lucide-react';
 import { PageHero } from '@/components/layout/PageHero';

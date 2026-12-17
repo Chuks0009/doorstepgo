@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react';
-import { useParams } from 'react-router-dom';
+import { useParams } from '@/lib/router-compat';
 import {
   ArrowUpRight, CalendarClock, CircleAlert, CircleCheck, CircleX, CreditCard, Info, Lock, Megaphone, PencilLine, Printer, Radar, Repeat, Users,
 } from 'lucide-react';

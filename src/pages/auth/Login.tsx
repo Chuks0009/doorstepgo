@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from '@/lib/router-compat';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, AtSign, CircleAlert, KeyRound, LayoutDashboard, LogOut, MailCheck, ShieldCheck, Sparkles } from 'lucide-react';
 import { AuthShell, PasswordField, rememberedEmail, safeNext, setRememberedEmail } from '@/components/support/AuthShell';

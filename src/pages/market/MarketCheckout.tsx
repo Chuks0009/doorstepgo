@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from '@/lib/router-compat';
 import { ArrowLeft, Clock, Home, Landmark, Mail, MapPin, NotebookPen, Phone, ShieldCheck, ShoppingBasket, User } from 'lucide-react';
 import { PageHero } from '@/components/layout/PageHero';
 import { Button, ButtonLink, EmptyState, Input, Select, Textarea } from '@/components/ui';

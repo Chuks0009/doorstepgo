@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '@/lib/router-compat';
 import { motion } from 'framer-motion';
 import {
   CalendarClock, CircleAlert, Clock, Flag, Link2, Lock, MapPin, PencilLine, Phone, Route, Search, Share2, ShieldCheck, Siren, Ticket, Users, XCircle,

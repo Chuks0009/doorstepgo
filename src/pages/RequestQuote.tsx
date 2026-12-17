@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from 'react';
-import { useSearchParams } from 'react-router-dom';
+import { useSearchParams } from '@/lib/router-compat';
 import { motion } from 'framer-motion';
 import {
   ArrowLeftRight, ArrowRight, BadgeCheck, Briefcase, Building2, CalendarClock, CalendarDays, Check, Clock, Copy, FileText, FlaskConical, Headset, Home,

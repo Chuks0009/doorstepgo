@@ -1,11 +1,11 @@
 /* =====================================================================
-   MARKETPLACE — orders are stored in Lovable Cloud (market_orders) and
-   update live; the cart stays on this device until checkout.
+   MARKETPLACE — orders are a Lovable Cloud collection (market_orders),
+   loaded and written back by cloudSync like bookings and deliveries.
+   The cart stays on this device until checkout.
    ===================================================================== */
-import type { MarketOrder, MarketOrderItem, MarketOrderStatus, User } from '@/types';
+import type { MarketOrder, MarketOrderItem, MarketOrderStatus } from '@/types';
 import { KEYS, storage } from './storage';
-import { upsertLocal } from './live';
-import { friendlyError, supabase } from './supabase';
+import { getCurrentUser } from './session';
 import { findProduct, marketDeliveryFee } from '@/data/market';
 import { makeReference, uid } from '@/utils';
 
@@ -50,53 +50,38 @@ export function cartToItems(cart: Cart): { items: MarketOrderItem[]; subtotal: n
 
 const listOrders = () => storage.get<MarketOrder[]>(KEYS.marketOrders, []);
 
-const toRow = (o: MarketOrder) => {
-  const { id, reference, userId, createdAt, ...data } = o;
-  void createdAt;
-  return { id, reference, user_id: userId ?? null, status: o.status, data };
-};
-
-/** Optimistic staff update, rolled back if the database refuses it. */
 function write(id: string, fn: (o: MarketOrder) => MarketOrder) {
-  const prev = listOrders().find((o) => o.id === id);
-  if (!prev) return undefined;
-  const next = fn(prev);
-  upsertLocal(KEYS.marketOrders, next);
-  const row = toRow(next);
-  void supabase.from('market_orders').update({ status: row.status, data: row.data }).eq('id', id).then(({ error }) => {
-    if (error) {
-      upsertLocal(KEYS.marketOrders, prev);
-      window.dispatchEvent(new CustomEvent('dsg:write-error', { detail: friendlyError(error, 'Your change could not be saved.') }));
-    }
-  });
+  let next: MarketOrder | undefined;
+  storage.update<MarketOrder[]>(KEYS.marketOrders, [], (all) =>
+    all.map((o) => {
+      if (o.id !== id) return o;
+      next = fn(o);
+      return next;
+    }),
+  );
   return next;
 }
 
 export const marketService = {
   list: listOrders,
   get: (ref: string) => listOrders().find((o) => o.reference.toLowerCase() === ref.trim().toLowerCase() || o.id === ref),
-  /** Cached order if visible to this account, otherwise a public lookup by reference. */
+  /** Orders are visible to their owner and to admins once signed in. */
   async lookup(ref: string): Promise<MarketOrder | undefined> {
-    const cached = marketService.get(ref);
-    if (cached) return cached;
-    const { data, error } = await supabase.rpc('track_reference', { p_kind: 'market', p_reference: ref.trim() });
-    if (error) throw new Error(friendlyError(error));
-    return (data ?? undefined) as MarketOrder | undefined;
+    return marketService.get(ref);
   },
 
   async create(input: { cart: Cart; customer: MarketOrder['customer']; deliveryWindow: string; notes?: string; userId?: string }): Promise<MarketOrder> {
+    const user = getCurrentUser();
+    if (!user) throw new Error('Please sign in to place your order.');
     const { items, subtotal } = cartToItems(input.cart);
     const deliveryFee = marketDeliveryFee(input.customer.areaId);
     const at = now();
-    const user = storage.get<User | null>(KEYS.profile, null);
     const order: MarketOrder = {
-      id: uid(), reference: makeReference('MK'), userId: user?.id, items, subtotal, deliveryFee, adjustment: 0, total: subtotal + deliveryFee,
+      id: uid(), reference: makeReference('MK'), userId: user.id, items, subtotal, deliveryFee, adjustment: 0, total: subtotal + deliveryFee,
       customer: input.customer, deliveryWindow: input.deliveryWindow, notes: input.notes, paid: false, status: 'placed',
       history: [{ status: 'placed', at }], createdAt: at,
     };
-    const { error } = await supabase.from('market_orders').insert(toRow(order));
-    if (error) throw new Error(friendlyError(error, 'We could not place your order. Please try again.'));
-    if (user) upsertLocal(KEYS.marketOrders, order);
+    storage.update<MarketOrder[]>(KEYS.marketOrders, [], (all) => [order, ...all]);
     cartService.clear();
     return order;
   },

@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from '@/lib/router-compat';
 import { motion } from 'framer-motion';
 import {
   ArrowRight, ArrowUpRight, Building, Clock, Handshake, Headset, LifeBuoy, Mail, MessageSquareText, Phone, SearchCheck, ShieldCheck, Sparkles,

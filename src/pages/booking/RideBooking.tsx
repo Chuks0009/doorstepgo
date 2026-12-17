@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate, useSearchParams } from '@/lib/router-compat';
 import { motion } from 'framer-motion';
 import {
   ArrowRight, ArrowUpDown, BadgeCheck, Bike, Bus, CalendarDays, CarTaxiFront, Check, ClipboardCheck, Clock, CloudSun, Moon, Plus, Repeat,

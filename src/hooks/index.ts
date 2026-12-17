@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
-import { useLocation } from 'react-router-dom';
+import { useLocation } from '@/lib/router-compat';
 import { storage } from '@/services/storage';
+import { ensureSeed } from '@/services/api';
 import { validate, type Errors, type Schema } from '@/utils/validation';
 import { site } from '@/config/site';
 
 /* ---------- Subscribe to a persisted collection ---------- */
 export function useStore<T>(key: string, read: () => T): T {
+  ensureSeed();
   const cacheRef = useRef<{ v: T; stamp: number } | null>(null);
   const stampRef = useRef(0);
   const subscribe = useCallback(

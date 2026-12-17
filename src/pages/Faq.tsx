@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useSearchParams } from '@/lib/router-compat';
 import { AnimatePresence, motion } from 'framer-motion';
 import { ArrowRight, Check, Link2, MessagesSquare, Phone, Search, SearchX, ThumbsDown, ThumbsUp, X } from 'lucide-react';
 import { PageHero } from '@/components/layout/PageHero';
