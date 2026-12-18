@@ -200,9 +200,14 @@ export const findProduct = (id?: string) => marketProducts.find((x) => x.id === 
 
 /** Delivery fee by Awka area id (see config/locations.ts). Anything else uses the default. */
 export const marketDeliveryFees: Record<string, number> = { ifite: 800, unizik: 800, 'temp-site': 1000 };
-export const MARKET_DEFAULT_DELIVERY_FEE = 1500;
+export let MARKET_DEFAULT_DELIVERY_FEE = 1500;
 export const marketDeliveryFee = (areaId?: string) => (areaId ? marketDeliveryFees[areaId] ?? MARKET_DEFAULT_DELIVERY_FEE : MARKET_DEFAULT_DELIVERY_FEE);
-export const MARKET_MIN_ORDER = 2000;
+export let MARKET_MIN_ORDER = 2000;
+/** Used by the admin price editor (services/priceSettings.ts). ES module bindings update everywhere they are imported. */
+export function setMarketLimits(next: { defaultFee?: number; minOrder?: number }) {
+  if (next.defaultFee !== undefined) MARKET_DEFAULT_DELIVERY_FEE = next.defaultFee;
+  if (next.minOrder !== undefined) MARKET_MIN_ORDER = next.minOrder;
+}
 
 export const deliveryWindows = ['As soon as possible', 'Today, morning (8am – 12pm)', 'Today, afternoon (12pm – 4pm)', 'Today, evening (4pm – 8pm)', 'Tomorrow, morning', 'Tomorrow, afternoon', 'Tomorrow, evening'];
 

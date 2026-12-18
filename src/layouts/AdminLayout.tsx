@@ -15,6 +15,7 @@ export default function AdminLayout() {
     { to: '/admin/merchants', label: 'Merchants', icon: 'Store' },
     { to: '/admin/fleet', label: 'Riders & fleet', icon: 'Users' },
     { to: '/admin/support', label: 'Support inbox', icon: 'Inbox', badge: openMsgs },
+    { to: '/admin/pricing', label: 'Prices', icon: 'Tags' },
   ];
   return <AppShell nav={nav} title="Admin console" roles={['admin', 'dispatcher']} accent="brand" />;
 }

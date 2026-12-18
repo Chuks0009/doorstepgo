@@ -34,6 +34,7 @@ import { Route as AdminDispatchRouteImport } from './routes/admin/dispatch'
 import { Route as AdminFleetRouteImport } from './routes/admin/fleet'
 import { Route as AdminMarketRouteImport } from './routes/admin/market'
 import { Route as AdminMerchantsRouteImport } from './routes/admin/merchants'
+import { Route as AdminPricingRouteImport } from './routes/admin/pricing'
 import { Route as AdminQuotesRouteImport } from './routes/admin/quotes'
 import { Route as AdminSupportRouteImport } from './routes/admin/support'
 import { Route as AdminLoginRouteImport } from './routes/admin_.login'
@@ -184,6 +185,11 @@ const AdminMarketRoute = AdminMarketRouteImport.update({
 const AdminMerchantsRoute = AdminMerchantsRouteImport.update({
   id: '/merchants',
   path: '/merchants',
+  getParentRoute: () => AdminRoute,
+} as any)
+const AdminPricingRoute = AdminPricingRouteImport.update({
+  id: '/pricing',
+  path: '/pricing',
   getParentRoute: () => AdminRoute,
 } as any)
 const AdminQuotesRoute = AdminQuotesRouteImport.update({
@@ -352,6 +358,7 @@ export interface FileRoutesByFullPath {
   '/admin/fleet': typeof AdminFleetRoute
   '/admin/market': typeof AdminMarketRoute
   '/admin/merchants': typeof AdminMerchantsRoute
+  '/admin/pricing': typeof AdminPricingRoute
   '/admin/quotes': typeof AdminQuotesRoute
   '/admin/support': typeof AdminSupportRoute
   '/admin/login': typeof AdminLoginRoute
@@ -402,6 +409,7 @@ export interface FileRoutesByTo {
   '/admin/fleet': typeof AdminFleetRoute
   '/admin/market': typeof AdminMarketRoute
   '/admin/merchants': typeof AdminMerchantsRoute
+  '/admin/pricing': typeof AdminPricingRoute
   '/admin/quotes': typeof AdminQuotesRoute
   '/admin/support': typeof AdminSupportRoute
   '/admin/login': typeof AdminLoginRoute
@@ -457,6 +465,7 @@ export interface FileRoutesById {
   '/admin/fleet': typeof AdminFleetRoute
   '/admin/market': typeof AdminMarketRoute
   '/admin/merchants': typeof AdminMerchantsRoute
+  '/admin/pricing': typeof AdminPricingRoute
   '/admin/quotes': typeof AdminQuotesRoute
   '/admin/support': typeof AdminSupportRoute
   '/admin_/login': typeof AdminLoginRoute
@@ -513,6 +522,7 @@ export interface FileRouteTypes {
     | '/admin/fleet'
     | '/admin/market'
     | '/admin/merchants'
+    | '/admin/pricing'
     | '/admin/quotes'
     | '/admin/support'
     | '/admin/login'
@@ -563,6 +573,7 @@ export interface FileRouteTypes {
     | '/admin/fleet'
     | '/admin/market'
     | '/admin/merchants'
+    | '/admin/pricing'
     | '/admin/quotes'
     | '/admin/support'
     | '/admin/login'
@@ -617,6 +628,7 @@ export interface FileRouteTypes {
     | '/admin/fleet'
     | '/admin/market'
     | '/admin/merchants'
+    | '/admin/pricing'
     | '/admin/quotes'
     | '/admin/support'
     | '/admin_/login'
@@ -833,6 +845,13 @@ declare module '@tanstack/react-router' {
       path: '/merchants'
       fullPath: '/admin/merchants'
       preLoaderRoute: typeof AdminMerchantsRouteImport
+      parentRoute: typeof AdminRoute
+    }
+    '/admin/pricing': {
+      id: '/admin/pricing'
+      path: '/pricing'
+      fullPath: '/admin/pricing'
+      preLoaderRoute: typeof AdminPricingRouteImport
       parentRoute: typeof AdminRoute
     }
     '/admin/quotes': {
@@ -1112,6 +1131,7 @@ interface AdminRouteChildren {
   AdminFleetRoute: typeof AdminFleetRoute
   AdminMarketRoute: typeof AdminMarketRoute
   AdminMerchantsRoute: typeof AdminMerchantsRoute
+  AdminPricingRoute: typeof AdminPricingRoute
   AdminQuotesRoute: typeof AdminQuotesRoute
   AdminSupportRoute: typeof AdminSupportRoute
   AdminIndexRoute: typeof AdminIndexRoute
@@ -1123,6 +1143,7 @@ const AdminRouteChildren: AdminRouteChildren = {
   AdminFleetRoute: AdminFleetRoute,
   AdminMarketRoute: AdminMarketRoute,
   AdminMerchantsRoute: AdminMerchantsRoute,
+  AdminPricingRoute: AdminPricingRoute,
   AdminQuotesRoute: AdminQuotesRoute,
   AdminSupportRoute: AdminSupportRoute,
   AdminIndexRoute: AdminIndexRoute,

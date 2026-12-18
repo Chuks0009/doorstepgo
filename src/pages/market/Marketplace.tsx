@@ -5,7 +5,7 @@ import { PageHero } from '@/components/layout/PageHero';
 import { ButtonLink, Drawer, Reveal, SectionHeading, SmartImage } from '@/components/ui';
 import { CartPanel, CustomItemForm, ProductCard } from '@/components/market/parts';
 import { images, img } from '@/data/images';
-import { aisleTone, marketCategories, marketProducts, type MarketCategoryId } from '@/data/market';
+import { MARKET_DEFAULT_DELIVERY_FEE, aisleTone, marketCategories, marketDeliveryFees, marketProducts, type MarketCategoryId } from '@/data/market';
 import { useCartSummary } from '@/hooks/useMarket';
 import { usePageMeta, useDebounced } from '@/hooks';
 import { cn, naira } from '@/utils';
@@ -62,7 +62,7 @@ export default function MarketplacePage() {
               <p className="flex items-center gap-2 font-display font-bold">🍅 🌶️ 🍠 🥬</p>
             </motion.div>
             <motion.div initial={{ opacity: 0, x: 20 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.8 }} className="absolute right-4 bottom-6 flex items-center gap-2 rounded-full bg-go-500 px-4 py-2 text-sm font-bold text-white shadow-glow-go">
-              <Bike className="size-4" aria-hidden /> Delivery from {naira(800)}
+              <Bike className="size-4" aria-hidden /> Delivery from {naira(Math.min(...Object.values(marketDeliveryFees), MARKET_DEFAULT_DELIVERY_FEE))}
             </motion.div>
           </div>
         }

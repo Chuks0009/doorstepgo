@@ -7,7 +7,7 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { Fragment, useEffect, type ReactNode } from "react";
 import { MotionConfig } from "framer-motion";
 
 import appCss from "../styles.css?url";
@@ -15,6 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/context/AuthContext";
 import { ToastProvider } from "@/context/ToastContext";
 import { ensureSeed } from "@/services/api";
+import { loadPrices, usePriceVersion } from "@/services/priceSettings";
 import NotFoundPage from "@/pages/NotFound";
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
@@ -100,6 +101,15 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  // Admin-set prices: re-render when they arrive or change.
+  const priceVersion = usePriceVersion();
+
+  useEffect(() => {
+    void loadPrices();
+    const onVisible = () => document.visibilityState === "visible" && void loadPrices();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => document.removeEventListener("visibilitychange", onVisible);
+  }, []);
 
   useEffect(() => {
     // Demo data lives in the browser; seed it once on first load.
@@ -112,7 +122,9 @@ function RootComponent() {
         <AuthProvider>
           <ToastProvider>
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-            <Outlet />
+            <Fragment key={priceVersion}>
+              <Outlet />
+            </Fragment>
           </ToastProvider>
         </AuthProvider>
       </MotionConfig>
